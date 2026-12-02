@@ -164,6 +164,14 @@ async def test_sync_marks_and_rules(web, h, monkeypatch):
     row = {g["name"]: g for g in summary["groups"]}["SE-24-01"]
     assert (row["students"], row["held"], row["absent"]) == (1, 2, 1)
     assert summary["last_sync"] and summary["limits"] == {"warn": 25, "expel": 37}
+    totals = summary["totals"]
+    assert (totals["students"], totals["groups"], totals["absent"], totals["excused"], totals["pairs_today"]) == (2, 2, 1, 1, 1)
+    # One seat per pair here (one student per group): Monday's pair was missed, the others attended.
+    assert [(d["date"], d["pairs"], d["rate"]) for d in summary["daily"]] == [
+        ("2026-11-30", 1, 0.0), ("2026-12-01", 1, 1.0), ("2026-12-02", 1, 1.0),
+    ]
+    heat = {(c["weekday"], c["period"]): c for c in summary["heatmap"]}
+    assert heat[(0, 1)]["share"] == 1.0 and heat[(1, 1)]["share"] == 0.0
     leader_summary = (await leader.get("/api/attendance/summary")).json()
     assert [g["name"] for g in leader_summary["groups"]] == ["SE-24-01"]
 

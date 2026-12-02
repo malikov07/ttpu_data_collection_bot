@@ -223,6 +223,19 @@ export interface AttendanceWeek {
 export interface AttendanceSummary {
   today: string;
   limits: Limits;
+  totals: {
+    students: number;
+    groups: number;
+    held: number;
+    pairs_today: number;
+    absent: number;
+    excused: number;
+    rate: number | null;
+    warning: number;
+    expel: number;
+  };
+  daily: { date: string; pairs: number; absent: number; excused: number; rate: number }[];
+  heatmap: { weekday: number; period: number; seats: number; missed: number; share: number }[];
   groups: {
     id: number;
     name: string;

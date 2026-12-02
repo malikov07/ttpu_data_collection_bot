@@ -13,7 +13,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.db import repo
 from app.db.models import Attendance, AttendanceStatus, Group, Lesson, Student
@@ -195,10 +195,33 @@ async def summary(user: StaffUser, session: DB, settings: SettingsDep) -> dict:
             "warning": sum(r["status"] == "warning" for r in rows), "expel": sum(r["status"] == "expel" for r in rows),
         }
 
+    group_rows = [group_row(g) for g in groups]
+    daily, heatmap = await svc.activity(session, {g["id"]: g["students"] for g in group_rows}, today)
+    all_rates = [f.as_dict(prefs)["rate"] for f in figures.values()]
+    all_rates = [r for r in all_rates if r is not None]
+    lessons_today = (
+        await session.scalar(
+            select(func.count()).select_from(Lesson).where(Lesson.group_id.in_([g.id for g in groups]), Lesson.date == today)
+        )
+        if groups else 0
+    )
     return {
         "today": today.isoformat(),
         "limits": _limits(prefs),
-        "groups": [group_row(g) for g in groups],
+        "totals": {
+            "students": len(students),
+            "groups": sum(1 for g in group_rows if g["students"]),
+            "held": sum(g["held"] for g in group_rows),
+            "pairs_today": lessons_today or 0,
+            "absent": sum(g["absent"] for g in group_rows),
+            "excused": sum(g["excused"] for g in group_rows),
+            "rate": round(sum(all_rates) / len(all_rates), 4) if all_rates else None,
+            "warning": sum(g["warning"] for g in group_rows),
+            "expel": sum(g["expel"] for g in group_rows),
+        },
+        "daily": daily,
+        "heatmap": heatmap,
+        "groups": group_rows,
         "at_risk": at_risk[:200],
         "last_sync": await repo.kv_get(session, svc.KV_LAST_SYNC),
     }

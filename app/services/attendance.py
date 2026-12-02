@@ -257,3 +257,60 @@ async def figures_for(
         else:
             out[sid].excused = n
     return out
+
+
+async def activity(
+    session: AsyncSession, students_per_group: dict[int, int], today: date, *, days: int = 42
+) -> tuple[list[dict], list[dict]]:
+    """Attendance by day (last ``days`` days) and missed share by weekday × pair (whole semester).
+
+    A "seat" is one student in one held pair; the rates are 1 - marks / seats.
+    """
+    group_ids = [g for g, n in students_per_group.items() if n]
+    if not group_ids:
+        return [], []
+    lessons = (
+        await session.execute(
+            select(Lesson.id, Lesson.group_id, Lesson.date, Lesson.period).where(
+                Lesson.group_id.in_(group_ids), Lesson.date <= today
+            )
+        )
+    ).all()
+    marks: dict[int, list[int]] = {}  # lesson id -> [absent, excused]
+    rows = await session.execute(
+        select(Attendance.lesson_id, Attendance.status, func.count())
+        .join(Lesson, Lesson.id == Attendance.lesson_id)
+        .join(Student, and_(Student.id == Attendance.student_id, Student.group_id == Lesson.group_id))
+        .where(Lesson.group_id.in_(group_ids), Lesson.date <= today)
+        .group_by(Attendance.lesson_id, Attendance.status)
+    )
+    for lesson_id, status, n in rows.all():
+        marks.setdefault(lesson_id, [0, 0])[0 if status == AttendanceStatus.ABSENT else 1] += n
+
+    since = today - timedelta(days=days - 1)
+    by_day: dict[date, list[int]] = {}  # date -> [pairs, seats, absent, excused]
+    by_slot: dict[tuple[int, int], list[int]] = {}  # (weekday, period) -> [seats, missed]
+    for lesson_id, group_id, day, period in lessons:
+        seats = students_per_group[group_id]
+        a, e = marks.get(lesson_id, (0, 0))
+        if day >= since:
+            d = by_day.setdefault(day, [0, 0, 0, 0])
+            d[0] += 1
+            d[1] += seats
+            d[2] += a
+            d[3] += e
+        s = by_slot.setdefault((day.weekday(), period), [0, 0])
+        s[0] += seats
+        s[1] += a + e
+
+    daily = [
+        {"date": d.isoformat(), "pairs": p, "absent": a, "excused": e, "rate": round(max(0.0, 1 - (a + e) / seats), 4)}
+        for d, (p, seats, a, e) in sorted(by_day.items())
+        if seats
+    ]
+    heatmap = [
+        {"weekday": wd, "period": p, "seats": seats, "missed": missed, "share": round(missed / seats, 4)}
+        for (wd, p), (seats, missed) in sorted(by_slot.items())
+        if seats
+    ]
+    return daily, heatmap

@@ -1,10 +1,25 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ArrowLeft, CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, Eye, RefreshCw, TriangleAlert } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarCheck,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  GraduationCap,
+  Grid3x3,
+  OctagonX,
+  RefreshCw,
+  TrendingUp,
+  TriangleAlert,
+  UserX,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { GroupMeters, Heatmap, HeroBanner, KpiTile, LEVEL, rateLevel, TrendChart } from "../components/AttendanceCharts";
 import { useToast } from "../components/overlay";
-import { Badge, Button, Card, CardHeader, EmptyState, PageHeader, PageLoader } from "../components/ui";
+import { Badge, Button, Card, CardHeader, EmptyState, PageLoader } from "../components/ui";
 import { useI18n, type Translate } from "../i18n";
 import { api } from "../lib/api";
 import { errorMessage, useUser } from "../lib/auth";
@@ -46,7 +61,7 @@ function rateTone(rate: number | null): string {
   return "text-red-700";
 }
 
-function SyncButton() {
+function SyncButton({ onDark }: { onDark?: boolean }) {
   const { t } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
@@ -59,13 +74,19 @@ function SyncButton() {
     onError: (err) => toast.error(errorMessage(err, t)),
   });
   return (
-    <Button variant="secondary" icon={<RefreshCw className="size-4" />} loading={sync.isPending} onClick={() => sync.mutate()}>
+    <Button
+      variant="secondary"
+      icon={<RefreshCw className="size-4" />}
+      loading={sync.isPending}
+      onClick={() => sync.mutate()}
+      className={onDark ? "bg-white/10! text-white! ring-white/25! hover:bg-white/20!" : undefined}
+    >
       {t("attendance.sync")}
     </Button>
   );
 }
 
-// ------------------------------------------------------------------ summary
+// ------------------------------------------------------------------ dashboard
 
 export function AttendancePage() {
   const { t, locale } = useI18n();
@@ -75,119 +96,145 @@ export function AttendancePage() {
     queryFn: () => api.get<AttendanceSummary>("/api/attendance/summary"),
   });
   if (isLoading || !data) return <PageLoader />;
-
-  const subtitle = (
-    <>
-      {t("attendance.limits", { warn: data.limits.warn, expel: data.limits.expel })}
-      <span className="mx-1.5 text-slate-300">·</span>
-      {data.last_sync ? t("attendance.last_sync", { when: relativeTime(data.last_sync, t, locale) }) : t("attendance.never_synced")}
-    </>
-  );
+  const tot = data.totals;
+  const todayLabel = new Date(`${data.today}T12:00:00`).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" });
 
   return (
     <>
-      <PageHeader title={t("attendance.title")} subtitle={subtitle} actions={user.is_admin && <SyncButton />} />
+      <HeroBanner
+        title={t("attendance.title")}
+        subtitle={
+          <>
+            <p>{t("attendance.today_is", { date: todayLabel })}</p>
+            <p className="mt-0.5 text-indigo-200/80">
+              {data.last_sync ? t("attendance.last_sync", { when: relativeTime(data.last_sync, t, locale) }) : t("attendance.never_synced")}
+            </p>
+          </>
+        }
+        rate={tot.rate}
+        rateLabel={t("attendance.hero_label")}
+        rateHint={t("attendance.hero_hint")}
+        actions={user.is_admin && <SyncButton onDark />}
+      />
 
-      <Card>
-        {!data.groups.length ? (
+      {!data.groups.length ? (
+        <Card>
           <EmptyState icon={<CalendarCheck className="size-6" />} title={t("attendance.empty_groups")} />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-sm">
-              <thead className="bg-slate-50/80 text-left text-xs font-medium text-slate-500">
-                <tr>
-                  <th className="py-3 pr-4 pl-5">{t("attendance.col_group")}</th>
-                  <th className="px-4 py-3 text-right">{t("attendance.col_students")}</th>
-                  <th className="px-4 py-3 text-right">{t("attendance.col_held")}</th>
-                  <th className="px-4 py-3 text-right">{t("attendance.col_absent")}</th>
-                  <th className="px-4 py-3 text-right">{t("attendance.col_excused")}</th>
-                  <th className="px-4 py-3 text-right">{t("attendance.col_rate")}</th>
-                  <th className="px-4 py-3">{t("attendance.col_status")}</th>
-                  <th className="py-3 pr-5" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 tabular">
-                {data.groups.map((g) => (
-                  <tr key={g.id} className="hover:bg-slate-50/60">
-                    <td className="py-3 pr-4 pl-5 font-medium text-slate-900">
-                      <Link to={`/attendance/${g.id}`} className="hover:text-brand-700 hover:underline">
-                        {g.name}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3 text-right text-slate-600">{g.students}</td>
-                    <td className="px-4 py-3 text-right text-slate-600">{g.held}</td>
-                    <td className="px-4 py-3 text-right text-slate-900">{g.absent}</td>
-                    <td className="px-4 py-3 text-right text-slate-600">{g.excused}</td>
-                    <td className={clsx("px-4 py-3 text-right font-medium", rateTone(g.rate))}>{percent(g.rate)}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap gap-1.5">
-                        {g.expel > 0 && <Badge tone="red">{t("attendance.status_expel")} · {g.expel}</Badge>}
-                        {g.warning > 0 && <Badge tone="amber">{t("attendance.status_warning")} · {g.warning}</Badge>}
-                        {!g.expel && !g.warning && <Badge tone="green">{t("attendance.status_ok")}</Badge>}
-                      </div>
-                    </td>
-                    <td className="py-3 pr-5 text-right">
-                      <Link to={`/attendance/${g.id}`}>
-                        <Button variant="secondary" size="sm">
-                          {t("attendance.open")}
-                        </Button>
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        </Card>
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+            <KpiTile
+              tone="indigo"
+              icon={<GraduationCap className="size-[18px]" />}
+              label={t("attendance.kpi_students")}
+              value={tot.students.toLocaleString()}
+              hint={t("attendance.kpi_students_hint", { n: tot.groups })}
+            />
+            <KpiTile
+              tone="sky"
+              icon={<CalendarDays className="size-[18px]" />}
+              label={t("attendance.kpi_held")}
+              value={tot.held.toLocaleString()}
+              hint={t("attendance.kpi_held_hint", { n: tot.pairs_today })}
+            />
+            <KpiTile
+              tone="rose"
+              icon={<UserX className="size-[18px]" />}
+              label={t("attendance.kpi_missed")}
+              value={tot.absent.toLocaleString()}
+              hint={t("attendance.kpi_missed_hint", { n: tot.students ? (tot.absent / tot.students).toFixed(1) : "0", e: tot.excused })}
+            />
+            <KpiTile
+              tone="amber"
+              icon={<TriangleAlert className="size-[18px]" />}
+              label={t("attendance.kpi_warning")}
+              value={tot.warning}
+              hint={t("attendance.kpi_warning_hint", { n: data.limits.warn })}
+            />
+            <KpiTile
+              tone="red"
+              icon={<OctagonX className="size-[18px]" />}
+              label={t("attendance.kpi_expel")}
+              value={tot.expel}
+              hint={t("attendance.kpi_expel_hint", { n: data.limits.expel })}
+            />
           </div>
-        )}
-      </Card>
 
-      <Card className="mt-6">
-        <CardHeader title={t("attendance.at_risk")} icon={<TriangleAlert className="size-[18px]" />} />
-        {!data.at_risk.length ? (
-          <p className="px-5 py-6 text-sm text-slate-500">{t("attendance.at_risk_none")}</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
-              <thead className="bg-slate-50/80 text-left text-xs font-medium text-slate-500">
-                <tr>
-                  <th className="py-3 pr-4 pl-5">{t("attendance.col_student")}</th>
-                  <th className="px-4 py-3">{t("attendance.col_group")}</th>
-                  <th className="px-4 py-3 text-right">{t("attendance.col_absent")}</th>
-                  <th className="px-4 py-3">{t("attendance.limit_used")}</th>
-                  <th className="px-4 py-3 text-right">{t("attendance.col_rate")}</th>
-                  <th className="py-3 pr-5">{t("attendance.col_status")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 tabular">
-                {data.at_risk.map((s) => (
-                  <tr key={s.id} className="hover:bg-slate-50/60">
-                    <td className="py-3 pr-4 pl-5 font-medium text-slate-900">
-                      <Link to={`/students/${s.id}`} className="hover:text-brand-700 hover:underline">
-                        {s.full_name}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3 text-slate-600">
-                      <Link to={`/attendance/${s.group.id}`} className="hover:underline">
-                        {s.group.name}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3 text-right font-medium text-slate-900">
-                      {s.absent} <span className="text-slate-400">/ {data.limits.expel}</span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <LimitBar figures={s} />
-                    </td>
-                    <td className={clsx("px-4 py-3 text-right", rateTone(s.rate))}>{percent(s.rate)}</td>
-                    <td className="py-3 pr-5">
-                      <StatusBadge status={s.status} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="mt-6 grid gap-6 lg:grid-cols-5">
+            <Card className="lg:col-span-3">
+              <CardHeader title={t("attendance.trend")} subtitle={t("attendance.trend_hint")} icon={<TrendingUp className="size-[18px]" />} />
+              <div className="px-4 py-4">
+                <TrendChart data={data.daily} />
+              </div>
+            </Card>
+            <Card className="lg:col-span-2">
+              <CardHeader title={t("attendance.heatmap")} subtitle={t("attendance.heatmap_hint")} icon={<Grid3x3 className="size-[18px]" />} />
+              <div className="px-5 py-4">
+                <Heatmap cells={data.heatmap} />
+              </div>
+            </Card>
           </div>
-        )}
-      </Card>
+
+          <div className="mt-6">
+            <GroupMeters groups={data.groups} limits={data.limits} />
+          </div>
+
+          <Card className="mt-6">
+            <CardHeader title={t("attendance.at_risk")} icon={<TriangleAlert className="size-[18px]" />} />
+            {!data.at_risk.length ? (
+              <p className="px-5 py-6 text-sm text-slate-500">{t("attendance.at_risk_none")}</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[640px] text-sm">
+                  <thead className="bg-slate-50/80 text-left text-xs font-medium text-slate-500">
+                    <tr>
+                      <th className="py-3 pr-4 pl-5">{t("attendance.col_student")}</th>
+                      <th className="px-4 py-3">{t("attendance.col_group")}</th>
+                      <th className="px-4 py-3 text-right">{t("attendance.col_absent")}</th>
+                      <th className="px-4 py-3">{t("attendance.limit_used")}</th>
+                      <th className="px-4 py-3 text-right">{t("attendance.col_rate")}</th>
+                      <th className="py-3 pr-5">{t("attendance.col_status")}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 tabular">
+                    {data.at_risk.map((s) => (
+                      <tr
+                        key={s.id}
+                        className={clsx(
+                          "border-l-4 hover:bg-slate-50/60",
+                          s.status === "expel" ? "border-l-red-500" : s.status === "warning" ? "border-l-amber-400" : "border-l-transparent",
+                        )}
+                      >
+                        <td className="py-3 pr-4 pl-4 font-medium text-slate-900">
+                          <Link to={`/students/${s.id}`} className="hover:text-brand-700 hover:underline">
+                            {s.full_name}
+                          </Link>
+                        </td>
+                        <td className="px-4 py-3 text-slate-600">
+                          <Link to={`/attendance/${s.group.id}`} className="hover:underline">
+                            {s.group.name}
+                          </Link>
+                        </td>
+                        <td className="px-4 py-3 text-right font-medium text-slate-900">
+                          {s.absent} <span className="text-slate-400">/ {data.limits.expel}</span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <LimitBar figures={s} />
+                        </td>
+                        <td className={clsx("px-4 py-3 text-right", rateTone(s.rate))}>{percent(s.rate)}</td>
+                        <td className="py-3 pr-5">
+                          <StatusBadge status={s.status} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </>
+      )}
     </>
   );
 }
@@ -327,6 +374,14 @@ export function AttendanceGroupPage() {
     save.mutate({ lesson_id: lessonId, student_id: studentId, status, before });
   };
 
+  const rates = data.students.map((s) => (figures.get(s.id) ?? s).rate).filter((r): r is number => r !== null);
+  const groupRate = rates.length ? rates.reduce((x, y) => x + y, 0) / rates.length : null;
+  const all = data.students.map((s) => figures.get(s.id) ?? s);
+  const totalA = all.reduce((n, f) => n + f.absent, 0);
+  const totalE = all.reduce((n, f) => n + f.excused, 0);
+  const countWarn = all.filter((f) => f.status === "warning").length;
+  const countExpel = all.filter((f) => f.status === "expel").length;
+
   const weekAbsent = (studentId: number) =>
     data.lessons.reduce((n, l) => n + (marks.get(key(l.id, studentId)) === "absent" ? 1 : 0), 0);
 
@@ -336,16 +391,33 @@ export function AttendanceGroupPage() {
         <ArrowLeft className="size-4" />
         {t("attendance.back")}
       </Link>
-      <PageHeader
+      <HeroBanner
         title={data.group.name}
-        subtitle={
-          <>
-            {t("attendance.limits", { warn: data.limits.warn, expel: data.limits.expel })}
-            <span className="mx-1.5 text-slate-300">·</span>
-            {t("attendance.col_held")}: <span className="tabular">{data.held}</span>
-          </>
-        }
-        actions={
+        subtitle={t("attendance.limits", { warn: data.limits.warn, expel: data.limits.expel })}
+        rate={groupRate}
+        rateLabel={t("attendance.avg_rate")}
+        rateHint={t("attendance.hero_hint")}
+      >
+        <dl className="flex flex-wrap gap-x-8 gap-y-3 text-sm">
+          {[
+            [t("attendance.kpi_students"), data.students.length, "bg-indigo-300"],
+            [t("attendance.col_held"), data.held, "bg-sky-300"],
+            [t("attendance.col_absent"), totalA, "bg-red-400"],
+            [t("attendance.col_excused"), totalE, "bg-blue-300"],
+            [t("attendance.status_warning"), countWarn, "bg-amber-300"],
+            [t("attendance.status_expel"), countExpel, "bg-red-500"],
+          ].map(([label, value, dot]) => (
+            <div key={String(label)} className="flex items-center gap-2">
+              <span className={clsx("size-2 rounded-full", dot)} />
+              <dt className="text-indigo-200">{label}</dt>
+              <dd className="font-semibold tabular">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </HeroBanner>
+
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
           <div className="flex items-center gap-1">
             <Button variant="secondary" size="sm" icon={<ChevronLeft className="size-4" />} onClick={() => go(shiftWeek(data.week.start, -7))}>
               <span className="sr-only">{t("attendance.prev_week")}</span>
@@ -357,17 +429,22 @@ export function AttendanceGroupPage() {
               <span className="sr-only">{t("attendance.next_week")}</span>
               <ChevronRight className="size-4" />
             </Button>
+            <p className="ml-3 text-sm font-semibold text-slate-800 tabular">
+              {dayMonth(data.week.start)} – {dayMonth(data.week.end)}
+            </p>
           </div>
-        }
-      />
-
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
-          <p className="text-sm font-medium text-slate-800 tabular">
-            {dayMonth(data.week.start)} – {dayMonth(data.week.end)}
-          </p>
           {data.can_edit ? (
-            <p className="text-[13px] text-slate-500">{t("attendance.legend")}</p>
+            <div className="flex items-center gap-3 text-[13px] text-slate-500">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex size-6 items-center justify-center rounded bg-red-100 text-xs font-semibold text-red-700">A</span>
+                {t("attendance.col_absent")}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex size-6 items-center justify-center rounded bg-blue-100 text-xs font-semibold text-blue-800">E</span>
+                {t("attendance.col_excused")}
+              </span>
+              <span className="hidden md:inline">{t("attendance.legend")}</span>
+            </div>
           ) : (
             <Badge tone="gray">
               <Eye className="size-3.5" />
@@ -382,8 +459,8 @@ export function AttendanceGroupPage() {
           <div className="overflow-x-auto">
             <table className="text-sm">
               <thead className="text-xs text-slate-500">
-                <tr className="bg-slate-50/80">
-                  <th rowSpan={2} className="sticky left-0 z-10 min-w-56 bg-slate-50 py-2 pr-4 pl-5 text-left font-medium">
+                <tr className="bg-[#1E1B4B] text-indigo-100">
+                  <th rowSpan={2} className="sticky left-0 z-10 min-w-56 bg-[#1E1B4B] py-2 pr-4 pl-5 text-left font-semibold text-white">
                     {t("attendance.col_student")}
                   </th>
                   {days.map((d) => (
@@ -391,19 +468,19 @@ export function AttendanceGroupPage() {
                       key={d.date}
                       colSpan={d.lessons.length}
                       className={clsx(
-                        "border-l border-slate-200 px-2 py-1.5 text-center font-medium whitespace-nowrap",
-                        d.date === data.today && "bg-brand-50 text-brand-800",
+                        "border-l border-white/10 px-2 py-2 text-center font-medium whitespace-nowrap",
+                        d.date === data.today && "bg-indigo-500 text-white",
                       )}
                     >
                       {weekday(d.date)} <span className="tabular">{dayMonth(d.date)}</span>
                       {d.date === data.today && <span className="ml-1 font-semibold">· {t("attendance.today")}</span>}
                     </th>
                   ))}
-                  <th colSpan={4} className="border-l border-slate-200 px-2 py-1.5 text-center font-medium">
+                  <th colSpan={4} className="border-l border-white/10 px-2 py-2 text-center font-semibold text-white">
                     {t("attendance.total")}
                   </th>
                 </tr>
-                <tr className="bg-slate-50/80">
+                <tr className="bg-indigo-50">
                   {days.flatMap((d) =>
                     d.lessons.map((l, i) => (
                       <th
@@ -411,22 +488,22 @@ export function AttendanceGroupPage() {
                         title={lessonTitle(l, t)}
                         className={clsx(
                           "w-14 cursor-help px-1 py-1.5 text-center align-top font-normal",
-                          i === 0 && "border-l border-slate-200",
-                          d.date === data.today && "bg-brand-50",
+                          i === 0 && "border-l border-indigo-100",
+                          d.date === data.today && "bg-indigo-100",
                         )}
                       >
-                        <span className="block font-semibold text-slate-700">P{l.period}</span>
+                        <span className="block font-semibold text-indigo-900">P{l.period}</span>
                         <span className="block text-[10px] text-slate-400 tabular">{l.starts}</span>
                         <span className="block max-w-14 truncate text-[10px] text-slate-500">{shortSubject(l.subject)}</span>
                       </th>
                     )),
                   )}
-                  <th className="border-l border-slate-200 px-2 py-1.5 text-right font-medium whitespace-nowrap">
+                  <th className="border-l border-indigo-100 px-2 py-1.5 text-right font-medium whitespace-nowrap text-indigo-900">
                     {t("attendance.week_total")}
                   </th>
-                  <th className="px-2 py-1.5 text-right font-medium">{t("attendance.col_absent")}</th>
-                  <th className="px-2 py-1.5 text-right font-medium">{t("attendance.col_excused")}</th>
-                  <th className="px-3 py-1.5 text-left font-medium">{t("attendance.col_rate")}</th>
+                  <th className="px-2 py-1.5 text-right font-medium text-indigo-900">{t("attendance.col_absent")}</th>
+                  <th className="px-2 py-1.5 text-right font-medium text-indigo-900">{t("attendance.col_excused")}</th>
+                  <th className="px-3 py-1.5 text-left font-medium text-indigo-900">{t("attendance.col_rate")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 tabular">
@@ -434,7 +511,12 @@ export function AttendanceGroupPage() {
                   const f = figures.get(s.id) ?? s;
                   return (
                     <tr key={s.id} className="group">
-                      <td className="sticky left-0 z-10 bg-white py-1.5 pr-4 pl-5 group-hover:bg-slate-50">
+                      <td
+                        className={clsx(
+                          "sticky left-0 z-10 border-l-4 bg-white py-1.5 pr-4 pl-4 group-hover:bg-slate-50",
+                          f.status === "expel" ? "border-l-red-500" : f.status === "warning" ? "border-l-amber-400" : "border-l-transparent",
+                        )}
+                      >
                         <Link to={`/students/${s.id}`} className="flex items-center gap-2 hover:text-brand-700">
                           <span className="w-5 text-right text-xs text-slate-400">{idx + 1}</span>
                           <span className={clsx("truncate font-medium", f.status === "expel" ? "text-red-700" : f.status === "warning" ? "text-amber-700" : "text-slate-900")}>
@@ -442,13 +524,17 @@ export function AttendanceGroupPage() {
                           </span>
                         </Link>
                       </td>
-                      {days.flatMap((d) =>
+                      {days.flatMap((d, di) =>
                         d.lessons.map((l, i) => {
                           const m = marks.get(key(l.id, s.id));
                           return (
                             <td
                               key={l.id}
-                              className={clsx("p-0.5 text-center", i === 0 && "border-l border-slate-200", d.date === data.today && "bg-brand-50/50")}
+                              className={clsx(
+                                "p-0.5 text-center",
+                                i === 0 && "border-l border-slate-200",
+                                d.date === data.today ? "bg-indigo-50/70" : di % 2 === 1 && "bg-slate-50/70",
+                              )}
                             >
                               <button
                                 type="button"
@@ -458,7 +544,7 @@ export function AttendanceGroupPage() {
                                 className={clsx(
                                   "h-8 w-12 rounded-md text-sm font-semibold transition-colors",
                                   m === "absent" && "bg-red-100 text-red-700 hover:bg-red-200",
-                                  m === "excused" && "bg-amber-100 text-amber-800 hover:bg-amber-200",
+                                  m === "excused" && "bg-blue-100 text-blue-800 hover:bg-blue-200",
                                   !m && "text-slate-300 hover:bg-slate-100",
                                   !data.can_edit && "cursor-default hover:bg-transparent",
                                 )}
@@ -474,7 +560,9 @@ export function AttendanceGroupPage() {
                       <td className="px-2 text-right text-slate-600">{f.excused}</td>
                       <td className="px-3">
                         <div className="flex items-center gap-2">
-                          <span className={clsx("w-10 text-right text-xs font-medium", rateTone(f.rate))}>{percent(f.rate)}</span>
+                          <span className={clsx("w-12 rounded-md px-1.5 py-0.5 text-center text-xs font-semibold ring-1 ring-inset ring-transparent", LEVEL[rateLevel(f.rate)].pill)}>
+                            {percent(f.rate)}
+                          </span>
                           <StatusBadge status={f.status} />
                         </div>
                       </td>

@@ -6,12 +6,32 @@ import { Card, CardHeader, PageHeader, PageLoader } from "../components/ui";
 import { useI18n } from "../i18n";
 import { api } from "../lib/api";
 import { useUser } from "../lib/auth";
-import type { Stats } from "../lib/types";
+import type { AttendanceSummary, Stats } from "../lib/types";
+import { pct } from "../components/AttendanceCharts";
 
-function StatCard({ label, value, icon, to }: { label: string; value: number; icon: ReactNode; to?: string }) {
+const STAT_TONES = {
+  indigo: "bg-indigo-50 text-indigo-600",
+  sky: "bg-sky-50 text-sky-600",
+  emerald: "bg-emerald-50 text-emerald-600",
+  violet: "bg-violet-50 text-violet-600",
+} as const;
+
+function StatCard({
+  label,
+  value,
+  icon,
+  to,
+  tone = "indigo",
+}: {
+  label: string;
+  value: number;
+  icon: ReactNode;
+  to?: string;
+  tone?: keyof typeof STAT_TONES;
+}) {
   const body = (
     <Card className="flex items-center gap-4 p-5 transition-shadow hover:shadow-md">
-      <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">{icon}</div>
+      <div className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${STAT_TONES[tone]}`}>{icon}</div>
       <div className="min-w-0">
         <p className="truncate text-[13px] font-medium text-slate-500">{label}</p>
         <p className="mt-0.5 text-2xl font-semibold tracking-tight text-slate-900 tabular">{value.toLocaleString()}</p>
@@ -86,6 +106,49 @@ function DocumentsBreakdown({ docs }: { docs: Stats["documents"] }) {
   );
 }
 
+/** The sheet-style banner: attendance at a glance, linking to the full dashboard. */
+function AttendanceStrip() {
+  const { t } = useI18n();
+  const { data } = useQuery({
+    queryKey: ["attendance", "summary"],
+    queryFn: () => api.get<AttendanceSummary>("/api/attendance/summary"),
+  });
+  if (!data || !data.groups.length) return null;
+  const tot = data.totals;
+  const items: [string, number, string][] = [
+    [t("attendance.kpi_held"), tot.held, "bg-sky-300"],
+    [t("attendance.kpi_missed"), tot.absent, "bg-red-400"],
+    [t("attendance.status_warning"), tot.warning, "bg-amber-300"],
+    [t("attendance.status_expel"), tot.expel, "bg-red-500"],
+  ];
+  return (
+    <Link
+      to="/attendance"
+      className="group relative mb-6 block overflow-hidden rounded-2xl bg-gradient-to-br from-[#1E1B4B] via-[#312E81] to-[#4F46E5] p-6 text-white shadow-pop"
+    >
+      <div className="pointer-events-none absolute -top-20 -right-10 size-60 rounded-full bg-white/8 blur-2xl" />
+      <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-xs font-semibold tracking-wider text-indigo-200 uppercase">{t("attendance.hero_label")}</p>
+          <p className="mt-1 text-5xl leading-none font-semibold tracking-tight">{pct(tot.rate, 1)}</p>
+          <p className="mt-2 inline-flex items-center gap-1 text-sm text-indigo-200 group-hover:text-white">
+            {t("attendance.open")} <ArrowRight className="size-3.5" />
+          </p>
+        </div>
+        <dl className="grid grid-cols-2 gap-x-8 gap-y-3 text-sm">
+          {items.map(([label, value, dot]) => (
+            <div key={label} className="flex items-center gap-2">
+              <span className={`size-2 rounded-full ${dot}`} />
+              <dt className="text-indigo-200">{label}</dt>
+              <dd className="ml-auto pl-3 font-semibold tabular">{value.toLocaleString()}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </Link>
+  );
+}
+
 export function DashboardPage() {
   const { t } = useI18n();
   const user = useUser();
@@ -118,11 +181,13 @@ export function DashboardPage() {
         </Link>
       )}
 
+      <AttendanceStrip />
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label={t("dashboard.students")} value={data.students} icon={<GraduationCap className="size-5" />} to="/students" />
-        <StatCard label={t("dashboard.groups")} value={data.groups} icon={<UsersRound className="size-5" />} to="/groups" />
-        <StatCard label={t("dashboard.today")} value={data.today} icon={<CalendarCheck className="size-5" />} />
-        <StatCard label={t("dashboard.week")} value={data.last_7_days} icon={<TrendingUp className="size-5" />} />
+        <StatCard tone="indigo" label={t("dashboard.students")} value={data.students} icon={<GraduationCap className="size-5" />} to="/students" />
+        <StatCard tone="sky" label={t("dashboard.groups")} value={data.groups} icon={<UsersRound className="size-5" />} to="/groups" />
+        <StatCard tone="emerald" label={t("dashboard.today")} value={data.today} icon={<CalendarCheck className="size-5" />} />
+        <StatCard tone="violet" label={t("dashboard.week")} value={data.last_7_days} icon={<TrendingUp className="size-5" />} />
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
