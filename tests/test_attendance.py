@@ -57,6 +57,18 @@ def test_plan_weeks_cuts_at_next_timetable():
     assert weeks[1].monday == date(2026, 11, 30)
 
 
+def test_plan_weeks_sunday_start():
+    # TTPU publishes "week 16 (29/11 - 6/12/2026)" with datefrom on the Sunday.
+    weeks = edupage.plan_weeks([
+        {"tt_num": "472", "datefrom": "2026-11-29"},
+        {"tt_num": "473", "datefrom": "2026-12-06"},
+    ])
+    assert [(w.tt_num, w.monday, w.start, w.end) for w in weeks] == [
+        ("472", date(2026, 11, 30), date(2026, 11, 29), date(2026, 12, 5)),
+        ("473", date(2026, 12, 7), date(2026, 12, 6), date(2026, 12, 13)),
+    ]
+
+
 def test_parse_timetable():
     def table(name, rows):
         return {"id": name, "data_rows": rows}

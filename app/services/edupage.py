@@ -131,7 +131,8 @@ def plan_weeks(timetables: list[dict]) -> list[Week]:
     rows.sort()
     weeks = []
     for i, (start, num) in enumerate(rows):
-        monday = start - timedelta(days=start.weekday())
+        # TTPU dates its weeks from Sunday ("29/11 - 6/12"): a Sunday belongs to the week after it.
+        monday = start + timedelta(days=1) if start.weekday() == 6 else start - timedelta(days=start.weekday())
         end = monday + timedelta(days=6)
         if i + 1 < len(rows) and rows[i + 1][0] <= end:
             end = rows[i + 1][0] - timedelta(days=1)
