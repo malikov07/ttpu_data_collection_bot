@@ -143,7 +143,13 @@ async def me(user: AnyUser) -> dict:
         "name": a.display_name,
         "role": user.access.role,
         "is_admin": user.access.is_admin,
-        "is_tutor": user.access.is_tutor,
+        "is_tutor": user.access.is_any_tutor,
+        "sees_all": user.access.sees_all,
+        "can_manage_accounts": user.access.can_manage_accounts,
+        "tutor_groups": sorted(
+            ({"id": r.group.id, "name": r.group.name} for r in a.roles if r.role == StaffRole.TUTOR and r.group),
+            key=lambda g: g["name"],
+        ),
         "leader_groups": sorted(
             ({"id": r.group.id, "name": r.group.name} for r in a.roles if r.role == StaffRole.LEADER and r.group),
             key=lambda g: g["name"],

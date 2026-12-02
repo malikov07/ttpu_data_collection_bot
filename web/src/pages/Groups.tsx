@@ -189,6 +189,7 @@ function RenameModal({ group, onClose }: { group: Group | null; onClose: () => v
 function GroupCard({
   group,
   isAdmin,
+  canManage,
   onRename,
   onToggle,
   onDelete,
@@ -196,6 +197,8 @@ function GroupCard({
 }: {
   group: Group;
   isAdmin: boolean;
+  /** Admins and this group's tutors can add its leaders. */
+  canManage: boolean;
   onRename: () => void;
   onToggle: () => void;
   onDelete: () => void;
@@ -212,17 +215,21 @@ function GroupCard({
           </div>
           <p className="mt-0.5 text-sm text-slate-500 tabular">{t("groups.students", { n: group.students })}</p>
         </div>
-        {isAdmin && (
+        {canManage && (
           <Menu
             label={t("action.edit")}
             trigger={<MoreHorizontal className="size-5" />}
             items={[
               { label: t("groups.add_leader"), icon: <UserPlus className="size-4" />, onSelect: onAddLeader },
-              { label: t("groups.rename"), icon: <Pencil className="size-4" />, onSelect: onRename },
-              group.is_active
-                ? { label: t("groups.hide"), icon: <EyeOff className="size-4" />, onSelect: onToggle }
-                : { label: t("groups.show"), icon: <Eye className="size-4" />, onSelect: onToggle },
-              { label: t("action.delete"), icon: <Trash2 className="size-4" />, onSelect: onDelete, danger: true },
+              ...(isAdmin
+                ? [
+                    { label: t("groups.rename"), icon: <Pencil className="size-4" />, onSelect: onRename },
+                    group.is_active
+                      ? { label: t("groups.hide"), icon: <EyeOff className="size-4" />, onSelect: onToggle }
+                      : { label: t("groups.show"), icon: <Eye className="size-4" />, onSelect: onToggle },
+                    { label: t("action.delete"), icon: <Trash2 className="size-4" />, onSelect: onDelete, danger: true },
+                  ]
+                : []),
             ]}
           />
         )}
@@ -361,6 +368,7 @@ export function GroupsPage() {
               key={g.id}
               group={g}
               isAdmin={user.is_admin}
+              canManage={user.sees_all || user.tutor_groups.some((tg) => tg.id === g.id)}
               onRename={() => setRenaming(g)}
               onToggle={() => toggle.mutate(g)}
               onDelete={() => setDeleting(g)}

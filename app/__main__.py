@@ -22,6 +22,7 @@ from app.handlers import admin, certificates, common, registration, staff
 from app.i18n import t
 from app.middlewares import DbSessionMiddleware, UserContextMiddleware
 from app.services import vision
+from app.services.attendance import attendance_sync_loop
 from app.services.backup import backup_loop
 from app.services.documents import cleanup_uploads
 
@@ -97,6 +98,10 @@ async def main() -> None:
         background.append(asyncio.create_task(asyncio.to_thread(vision.warm_up), name="vision-warm-up"))
         background.append(asyncio.create_task(cleanup_loop(session_factory, settings), name="uploads-cleanup"))
         background.append(asyncio.create_task(setup_profile(bot), name="bot-profile"))
+        if settings.attendance_sync:
+            background.append(
+                asyncio.create_task(attendance_sync_loop(session_factory, settings), name="attendance-sync")
+            )
         if settings.backup_enabled:
             background.append(asyncio.create_task(backup_loop(bot, settings, session_factory), name="backups"))
             log.info("Daily backup at %s (%s) into %s", settings.backup_time, settings.timezone, settings.backup_dir)

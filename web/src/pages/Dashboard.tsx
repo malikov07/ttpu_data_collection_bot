@@ -93,9 +93,10 @@ export function DashboardPage() {
   if (isLoading || !data) return <PageLoader />;
 
   const firstName = (user.name || user.username).split(/\s/)[0];
-  const subtitle =
-    user.is_admin || user.is_tutor
-      ? t("dashboard.subtitle_all")
+  const subtitle = user.sees_all
+    ? t("dashboard.subtitle_all")
+    : user.tutor_groups.length
+      ? t("dashboard.subtitle_tutor", { groups: user.tutor_groups.map((g) => g.name).join(", ") })
       : t("dashboard.subtitle_groups", { groups: user.leader_groups.map((g) => g.name).join(", ") });
   const maxGroup = Math.max(1, ...data.by_group.map((g) => g.students));
   const genderTotal = data.gender.male + data.gender.female || 1;

@@ -6,6 +6,7 @@ Environment variables provide the defaults; saved values override them.
 from __future__ import annotations
 
 import json
+from datetime import date
 
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,11 +23,22 @@ class Prefs(BaseModel):
     max_document_pages: int = Field(5, ge=1, le=10)
     min_student_age: int = Field(14, ge=10, le=100)
     max_student_age: int = Field(70, ge=10, le=100)
+    # Attendance: missed pairs (A) before a warning / an expulsion, and which days count.
+    warn_limit: int = Field(25, ge=1, le=500)
+    expel_limit: int = Field(37, ge=1, le=500)
+    semester_start: date | None = None
+    semester_end: date | None = None
+    holidays: list[date] = Field(default_factory=list, max_length=200)
 
     @model_validator(mode="after")
     def _ages(self) -> Prefs:
         if self.min_student_age >= self.max_student_age:
             raise ValueError("min_student_age must be less than max_student_age")
+        if self.warn_limit >= self.expel_limit:
+            raise ValueError("warn_limit must be less than expel_limit")
+        if self.semester_start and self.semester_end and self.semester_start > self.semester_end:
+            raise ValueError("semester_start must not be after semester_end")
+        self.holidays = sorted(set(self.holidays))
         return self
 
 

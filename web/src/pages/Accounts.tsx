@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, MoreHorizontal, Pause, Play, Plus, ShieldCheck, Trash2, Unlink } from "lucide-react";
+import { KeyRound, ListChecks, MoreHorizontal, Pause, Play, Plus, ShieldCheck, Trash2, Unlink } from "lucide-react";
 import { useState } from "react";
-import { AccountFormModal, CredentialsModal } from "../components/AccountForm";
+import { AccountFormModal, CredentialsModal, TutorGroupsModal } from "../components/AccountForm";
 import { ConfirmDialog, Menu, useToast, type MenuItem } from "../components/overlay";
 import { Avatar, Badge, Button, Card, EmptyState, PageHeader, PageLoader } from "../components/ui";
 import { useI18n } from "../i18n";
@@ -20,6 +20,7 @@ export function AccountsPage() {
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<Account | null>(null);
   const [reset, setReset] = useState<{ account: Account; password: string } | null>(null);
+  const [tutorGroups, setTutorGroups] = useState<Account | null>(null);
 
   const { data, isLoading } = useQuery({ queryKey: ["accounts"], queryFn: () => api.get<Account[]>("/api/accounts") });
   const refresh = () => {
@@ -62,6 +63,8 @@ export function AccountsPage() {
   const items = (a: Account): MenuItem[] => {
     if (a.id === me.id) return [];
     const list: MenuItem[] = [{ label: t("accounts.reset_password"), icon: <KeyRound className="size-4" />, onSelect: () => resetPassword.mutate(a) }];
+    if (me.is_admin && a.roles.some((r) => r.role === "tutor"))
+      list.push({ label: t("accounts.edit_groups"), icon: <ListChecks className="size-4" />, onSelect: () => setTutorGroups(a) });
     if (a.telegram) list.push({ label: t("accounts.unlink"), icon: <Unlink className="size-4" />, onSelect: () => unlink.mutate(a) });
     list.push(
       a.is_active
@@ -76,7 +79,7 @@ export function AccountsPage() {
     <>
       <PageHeader
         title={t("accounts.title")}
-        subtitle={t("accounts.subtitle")}
+        subtitle={me.is_admin ? t("accounts.subtitle") : t("accounts.subtitle_tutor")}
         actions={
           <Button icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>
             {t("accounts.add")}
@@ -142,6 +145,7 @@ export function AccountsPage() {
       </Card>
 
       <AccountFormModal open={adding} onClose={() => setAdding(false)} />
+      <TutorGroupsModal key={tutorGroups?.id ?? "none"} account={tutorGroups} onClose={() => setTutorGroups(null)} />
       {reset && (
         <CredentialsModal
           open

@@ -64,6 +64,7 @@ TEXTS: dict[str, str] = {
     "welcome.staff": "👋 Hello, <b>{name}</b>!\n{roles}",
     "role.admin": "🛡 Administrator",
     "role.tutor": "🎓 Tutor: all groups",
+    "role.tutor_groups": "🎓 Tutor: {groups}",
     "role.leader": "👥 Group leader: {groups}",
     # ---------------------------------------------------------------- student menu
     "btn.register": "📝 Fill in my data",

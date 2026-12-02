@@ -157,12 +157,14 @@ def render_staff_card(_: Translator, s: Student, tz: ZoneInfo) -> str:
     )
 
 
-def render_roles(_: Translator, access: Access, leader_groups: list[str]) -> str:
+def render_roles(_: Translator, access: Access, leader_groups: list[str], tutor_groups: list[str] = ()) -> str:
     lines = []
     if access.is_admin:
         lines.append(_("role.admin"))
     if access.is_tutor:
         lines.append(_("role.tutor"))
+    elif tutor_groups:
+        lines.append(_("role.tutor_groups", groups=", ".join(escape(g) for g in tutor_groups)))
     if leader_groups:
         lines.append(_("role.leader", groups=", ".join(escape(g) for g in leader_groups)))
     return "\n".join(lines)
@@ -173,6 +175,8 @@ def account_roles(_: Translator, account: Account) -> str:
     for r in account.roles:
         if r.role == StaffRole.LEADER:
             parts.append(_("role.leader", groups=escape(r.group.name if r.group else "?")))
+        elif r.role == StaffRole.TUTOR and r.group_id:
+            parts.append(_("role.tutor_groups", groups=escape(r.group.name if r.group else "?")))
         else:
             parts.append(_(f"role.{r.role.value}"))
     return ", ".join(parts) or "—"

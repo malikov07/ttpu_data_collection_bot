@@ -91,6 +91,13 @@ async def admin_principal(principal: Annotated[Principal, Depends(staff_principa
     return principal
 
 
+async def manager_principal(principal: Annotated[Principal, Depends(staff_principal)]) -> Principal:
+    """Admins, and tutors (who manage the leader accounts of their own groups)."""
+    if not principal.access.can_manage_accounts:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "admin_only")
+    return principal
+
+
 def csrf_protect(request: Request) -> None:
     """State-changing requests must carry a custom header.
 
@@ -104,3 +111,4 @@ def csrf_protect(request: Request) -> None:
 AnyUser = Annotated[Principal, Depends(session_principal)]
 StaffUser = Annotated[Principal, Depends(staff_principal)]
 AdminUser = Annotated[Principal, Depends(admin_principal)]
+ManagerUser = Annotated[Principal, Depends(manager_principal)]

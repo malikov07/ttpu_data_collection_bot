@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Award, Eye, FileImage, FileText, History, House, IdCard, ImageIcon, MapPin, Pencil, ScrollText, Send, Stethoscope, Trash2, Upload, UserRound } from "lucide-react";
+import { ArrowLeft, Award, CalendarCheck, Eye, FileImage, FileText, History, House, IdCard, ImageIcon, MapPin, Pencil, ScrollText, Send, Stethoscope, Trash2, Upload, UserRound } from "lucide-react";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CertificateItem } from "../components/Certificates";
 import { DocumentViewer, fileUrl } from "../components/DocumentViewer";
 import { ConfirmDialog, useToast } from "../components/overlay";
 import { StudentAvatar } from "../components/StudentBits";
+import { LimitBar, percent, StatusBadge } from "./Attendance";
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorBanner, Field, Input, PageLoader, Select } from "../components/ui";
 import { useI18n, type MessageKey } from "../i18n";
 import { api, ApiError } from "../lib/api";
@@ -467,6 +468,38 @@ export function StudentDetailPage() {
         </div>
 
         <div className="space-y-6">
+          {student.attendance && (
+            <Card>
+              <CardHeader
+                title={t("student.attendance")}
+                icon={<CalendarCheck className="size-[18px]" />}
+                actions={
+                  <Link to={`/attendance/${student.group.id}`}>
+                    <Button variant="secondary" size="sm">
+                      {t("attendance.open")}
+                    </Button>
+                  </Link>
+                }
+              />
+              <div className="space-y-3 px-5 py-4">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-2xl font-semibold text-slate-900 tabular">{percent(student.attendance.rate)}</span>
+                  <StatusBadge status={student.attendance.status} />
+                </div>
+                <LimitBar figures={student.attendance} />
+                <p className="text-[13px] text-slate-500 tabular">
+                  {t("student.attendance_summary", {
+                    absent: student.attendance.absent,
+                    excused: student.attendance.excused,
+                    held: student.attendance.held,
+                  })}
+                </p>
+                <p className="text-xs text-slate-400">
+                  {t("attendance.limits", { warn: student.attendance.limits.warn, expel: student.attendance.limits.expel })}
+                </p>
+              </div>
+            </Card>
+          )}
           <Card>
             <dl className="divide-y divide-slate-100">
               <InfoRow stacked label={t("student.telegram")}>

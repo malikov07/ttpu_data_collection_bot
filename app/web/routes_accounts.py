@@ -1,4 +1,8 @@
-"""Staff accounts (admin only): create, roles, disable, reset password, delete."""
+"""Staff accounts: create, roles, disable, reset password, delete.
+
+Admins manage every account. Tutors manage only group-leader accounts of the groups they look after:
+they can neither see nor touch admins, other tutors, or leaders of other groups.
+"""
 
 from __future__ import annotations
 
@@ -8,7 +12,8 @@ from pydantic import BaseModel
 from app.db import repo
 from app.db.models import Account, Group, StaffRole
 from app.services.passwords import normalize_username
-from app.web.deps import DB, AdminUser, Principal
+from app.db.repo import Access
+from app.web.deps import DB, ManagerUser, Principal
 from app.web.serializers import account_json
 
 router = APIRouter(prefix="/api/accounts", tags=["accounts"])
@@ -23,7 +28,20 @@ class RoleIn(BaseModel):
     group_id: int | None = None
 
 
-async def _roles(session: DB, roles: list[RoleIn]) -> list[tuple[StaffRole, int | None]]:
+def _manages(access: Access, role: StaffRole, group_id: int | None) -> bool:
+    """May this person hand out (or take away) this role?"""
+    if access.is_admin:
+        return True
+    return role == StaffRole.LEADER and group_id is not None and access.can_manage_group(group_id)
+
+
+def _can_manage(access: Access, account: Account) -> bool:
+    if access.is_admin:
+        return True
+    return bool(account.roles) and all(_manages(access, r.role, r.group_id) for r in account.roles)
+
+
+async def _roles(session: DB, roles: list[RoleIn], access: Access) -> list[tuple[StaffRole, int | None]]:
     if not roles:
         raise _err(422, "roles", "role_required")
     result: list[tuple[StaffRole, int | None]] = []
@@ -33,14 +51,23 @@ async def _roles(session: DB, roles: list[RoleIn]) -> list[tuple[StaffRole, int 
             if not r.group_id or await session.get(Group, r.group_id) is None:
                 raise _err(422, "roles", "group_required")
             group_id = r.group_id
+        elif r.role == StaffRole.TUTOR and r.group_id:  # no group = tutor of all groups
+            if await session.get(Group, r.group_id) is None:
+                raise _err(422, "roles", "group_required")
+            group_id = r.group_id
+        if not _manages(access, r.role, group_id):
+            raise _err(403, "roles", "role_not_allowed")
         if (r.role, group_id) not in result:
             result.append((r.role, group_id))
+    if any(role == StaffRole.TUTOR and g is None for role, g in result):
+        result = [(role, g) for role, g in result if not (role == StaffRole.TUTOR and g is not None)]
     return result
 
 
-async def _get(session: DB, account_id: int) -> Account:
+async def _get(session: DB, account_id: int, access: Access) -> Account:
     account = await repo.get_account(session, account_id)
-    if account is None:
+    # Accounts a tutor may not manage look exactly like missing ones.
+    if account is None or not _can_manage(access, account):
         raise _err(404, None, "account_not_found")
     return account
 
@@ -54,8 +81,8 @@ async def _guard(session: DB, account: Account, user: Principal, *, removing_adm
 
 
 @router.get("")
-async def list_accounts(user: AdminUser, session: DB) -> list[dict]:
-    return [account_json(a) for a in await repo.list_accounts(session)]
+async def list_accounts(user: ManagerUser, session: DB) -> list[dict]:
+    return [account_json(a) for a in await repo.list_accounts(session) if _can_manage(user.access, a)]
 
 
 class AccountCreate(BaseModel):
@@ -65,13 +92,13 @@ class AccountCreate(BaseModel):
 
 
 @router.post("", status_code=201)
-async def create_account(body: AccountCreate, user: AdminUser, session: DB) -> dict:
+async def create_account(body: AccountCreate, user: ManagerUser, session: DB) -> dict:
     username = normalize_username(body.username)
     if username is None:
         raise _err(422, "username", "invalid_username")
     if await repo.get_account_by_username(session, username):
         raise _err(409, "username", "username_taken")
-    roles = await _roles(session, body.roles)
+    roles = await _roles(session, body.roles, user.access)
     name = (body.display_name or "").strip()[:128] or None
     account, password = await repo.create_account(session, username=username, display_name=name, roles=roles)
     account_id = account.id
@@ -81,7 +108,7 @@ async def create_account(body: AccountCreate, user: AdminUser, session: DB) -> d
     )
     await session.commit()
     session.expire_all()
-    data = account_json(await _get(session, account_id))
+    data = account_json(await _get(session, account_id, user.access))
     data["temporary_password"] = password  # shown once, never stored in clear text
     return data
 
@@ -93,8 +120,8 @@ class AccountPatch(BaseModel):
 
 
 @router.patch("/{account_id}")
-async def update_account(account_id: int, body: AccountPatch, user: AdminUser, session: DB) -> dict:
-    account = await _get(session, account_id)
+async def update_account(account_id: int, body: AccountPatch, user: ManagerUser, session: DB) -> dict:
+    account = await _get(session, account_id, user.access)
     changes: dict[str, list] = {}
     if body.display_name is not None:
         name = body.display_name.strip()[:128] or None
@@ -102,7 +129,7 @@ async def update_account(account_id: int, body: AccountPatch, user: AdminUser, s
             changes["display_name"] = [account.display_name, name]
             account.display_name = name
     if body.roles is not None:
-        roles = await _roles(session, body.roles)
+        roles = await _roles(session, body.roles, user.access)
         before = sorted(f"{r.role.value}:{r.group_id or ''}" for r in account.roles)
         after = sorted(f"{r.value}:{g or ''}" for r, g in roles)
         if before != after:
@@ -122,12 +149,12 @@ async def update_account(account_id: int, body: AccountPatch, user: AdminUser, s
         )
         await session.commit()
     session.expire_all()
-    return account_json(await _get(session, account_id))
+    return account_json(await _get(session, account_id, user.access))
 
 
 @router.post("/{account_id}/reset-password")
-async def reset_password(account_id: int, user: AdminUser, session: DB) -> dict:
-    account = await _get(session, account_id)
+async def reset_password(account_id: int, user: ManagerUser, session: DB) -> dict:
+    account = await _get(session, account_id, user.access)
     if account.id == user.account.id:
         raise _err(409, None, "cannot_change_self")
     password = await repo.reset_password(session, account)
@@ -137,19 +164,19 @@ async def reset_password(account_id: int, user: AdminUser, session: DB) -> dict:
 
 
 @router.post("/{account_id}/unlink-telegram")
-async def unlink_telegram(account_id: int, user: AdminUser, session: DB) -> dict:
-    account = await _get(session, account_id)
+async def unlink_telegram(account_id: int, user: ManagerUser, session: DB) -> dict:
+    account = await _get(session, account_id, user.access)
     if account.telegram_id is not None:
         account.telegram_id = None
         await repo.audit(session, user.username, "account.unlink_telegram", entity="account", entity_id=account.id, summary=account.username)
         await session.commit()
     session.expire_all()
-    return account_json(await _get(session, account_id))
+    return account_json(await _get(session, account_id, user.access))
 
 
 @router.delete("/{account_id}", status_code=204)
-async def delete_account(account_id: int, user: AdminUser, session: DB) -> None:
-    account = await _get(session, account_id)
+async def delete_account(account_id: int, user: ManagerUser, session: DB) -> None:
+    account = await _get(session, account_id, user.access)
     await _guard(session, account, user, removing_admin=True)
     username = account.username
     await session.delete(account)

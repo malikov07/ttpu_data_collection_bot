@@ -22,7 +22,7 @@ export function useUser(): Me {
   return data;
 }
 
-export function RequireAuth({ children, admin }: { children: ReactNode; admin?: boolean }) {
+export function RequireAuth({ children, admin, manager }: { children: ReactNode; admin?: boolean; manager?: boolean }) {
   const { data, isLoading, error } = useMe();
   const location = useLocation();
   if (isLoading) return <PageLoader />;
@@ -33,6 +33,7 @@ export function RequireAuth({ children, admin }: { children: ReactNode; admin?: 
   // A temporary password must be replaced before anything else.
   if (data.must_change_password && location.pathname !== "/password") return <Navigate to="/password" replace />;
   if (admin && !data.is_admin) return <Navigate to="/" replace />;
+  if (manager && !data.can_manage_accounts) return <Navigate to="/" replace />;
   return <>{children}</>;
 }
 

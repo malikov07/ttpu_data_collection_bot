@@ -75,7 +75,7 @@ async def render_group(session: AsyncSession, access: Access, _: Translator, gro
     total = await repo.count_students(session, group.id)
     page = min(max(page, 0), kb.pages(total, kb.STUDENTS_PER_PAGE) - 1)
     students = await repo.list_students(session, group.id, offset=page * kb.STUDENTS_PER_PAGE, limit=kb.STUDENTS_PER_PAGE)
-    show_back = access.sees_all or len(access.leader_group_ids) > 1
+    show_back = access.sees_all or len(access.tutor_group_ids | access.leader_group_ids) > 1
     text = _("staff.group", group=escape(group.name), n=total) if total else _("staff.group_empty", group=escape(group.name))
     markup = kb.staff_group_kb(
         _, group, students, page=page, total=total, offset=page * kb.STUDENTS_PER_PAGE, show_back=show_back
@@ -126,7 +126,7 @@ async def _visible_student(session: AsyncSession, access: Access, student_id: in
 async def send_card(bot: Bot, chat_id: int, student: Student, access: Access, _: Translator, settings: Settings) -> None:
     """The card is a separate message (photo + caption when there is a 3x4 photo)."""
     text = render_staff_card(_, student, ZoneInfo(settings.timezone))
-    markup = kb.student_card_kb(_, student, can_edit=access.can_edit_group(student.group_id), can_delete=access.is_admin)
+    markup = kb.student_card_kb(_, student, can_edit=access.can_edit_group(student.group_id), can_delete=access.can_manage_group(student.group_id))
     photo = student.document(DocumentKind.PHOTO)
     file = photo.files[0] if photo and photo.files else None
     try:
@@ -154,7 +154,7 @@ async def on_card(
     if callback_data.value == "refresh":  # "Back" from the edit menu
         with contextlib.suppress(Exception):
             await cb.message.edit_reply_markup(
-                reply_markup=kb.student_card_kb(_, student, can_edit=access.can_edit_group(student.group_id), can_delete=access.is_admin)
+                reply_markup=kb.student_card_kb(_, student, can_edit=access.can_edit_group(student.group_id), can_delete=access.can_manage_group(student.group_id))
             )
         return
     await send_card(bot, cb.message.chat.id, student, access, _, settings)
@@ -363,12 +363,14 @@ async def on_edit_group(
     await send_card(bot, cb.message.chat.id, await repo.get_student(session, student_id), access, _, settings)
 
 
-# ------------------------------------------------------------------ delete (admins)
+# ------------------------------------------------------------------ delete (admins, and tutors of the group)
 
 
 @router.callback_query(StaffCb.filter(F.action == "del"))
 async def on_delete(cb: CallbackQuery, callback_data: StaffCb, session: AsyncSession, access: Access, _: Translator) -> None:
-    student = await repo.get_student(session, callback_data.student_id) if access.is_admin else None
+    student = await repo.get_student(session, callback_data.student_id)
+    if student is not None and not access.can_manage_group(student.group_id):
+        student = None
     if student is None:
         await cb.answer(_("access_denied"), show_alert=True)
         return
@@ -383,7 +385,9 @@ async def on_delete(cb: CallbackQuery, callback_data: StaffCb, session: AsyncSes
 
 @router.callback_query(StaffCb.filter(F.action == "del_ok"))
 async def on_delete_ok(cb: CallbackQuery, callback_data: StaffCb, session: AsyncSession, access: Access, _: Translator) -> None:
-    student = await repo.get_student(session, callback_data.student_id) if access.is_admin else None
+    student = await repo.get_student(session, callback_data.student_id)
+    if student is not None and not access.can_manage_group(student.group_id):
+        student = None
     if student is None:
         await cb.answer(_("staff.not_found"), show_alert=True)
         return

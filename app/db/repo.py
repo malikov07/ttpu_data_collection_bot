@@ -347,17 +347,29 @@ def review_certificate(cert: Certificate, status: CertStatus, reviewer: str, not
 
 @dataclass(slots=True, frozen=True)
 class Access:
-    """What a staff member is allowed to see and do."""
+    """What a staff member is allowed to see and do.
+
+    - admin: everything.
+    - tutor: their groups (``tutor_group_ids``), with the rights of an admin inside them: edit and delete
+      students, attendance, and the leader accounts of those groups. ``is_tutor`` means a tutor of ALL groups
+      (an account made before tutors had groups).
+    - leader: their own group(s): view and edit students, mark attendance.
+    """
 
     is_admin: bool = False
     is_tutor: bool = False
     leader_group_ids: frozenset[int] = frozenset()
     account_id: int | None = None
     username: str | None = None
+    tutor_group_ids: frozenset[int] = frozenset()
 
     @property
     def is_staff(self) -> bool:
-        return self.is_admin or self.is_tutor or bool(self.leader_group_ids)
+        return self.is_admin or self.is_any_tutor or bool(self.leader_group_ids)
+
+    @property
+    def is_any_tutor(self) -> bool:
+        return self.is_tutor or bool(self.tutor_group_ids)
 
     @property
     def sees_all(self) -> bool:
@@ -365,24 +377,37 @@ class Access:
 
     def visible_group_ids(self) -> list[int] | None:
         """None means 'all groups'."""
-        return None if self.sees_all else sorted(self.leader_group_ids)
+        return None if self.sees_all else sorted(self.tutor_group_ids | self.leader_group_ids)
 
     def can_view_group(self, group_id: int) -> bool:
-        return self.sees_all or group_id in self.leader_group_ids
+        return self.sees_all or group_id in self.tutor_group_ids or group_id in self.leader_group_ids
 
-    # Tutors edit everything; leaders edit their own group(s).
+    # Tutors and leaders edit students and attendance of the groups they see.
     can_edit_group = can_view_group
+
+    def can_manage_group(self, group_id: int) -> bool:
+        """Admin rights inside a group: delete students, manage its leaders' accounts."""
+        return self.sees_all or group_id in self.tutor_group_ids
+
+    def managed_group_ids(self) -> list[int] | None:
+        """Groups this person manages. None means 'all groups'."""
+        return None if self.sees_all else sorted(self.tutor_group_ids)
+
+    @property
+    def can_manage_accounts(self) -> bool:
+        return self.is_admin or self.is_any_tutor
 
     @property
     def role(self) -> str:
-        return "admin" if self.is_admin else "tutor" if self.is_tutor else "leader"
+        return "admin" if self.is_admin else "tutor" if self.is_any_tutor else "leader"
 
 
 def access_for(account: Account | None, *, env_admin: bool = False) -> Access:
     roles = account.roles if account is not None and account.is_active else []
     return Access(
         is_admin=env_admin or any(r.role == StaffRole.ADMIN for r in roles),
-        is_tutor=any(r.role == StaffRole.TUTOR for r in roles),
+        is_tutor=any(r.role == StaffRole.TUTOR and r.group_id is None for r in roles),
+        tutor_group_ids=frozenset(r.group_id for r in roles if r.role == StaffRole.TUTOR and r.group_id),
         leader_group_ids=frozenset(r.group_id for r in roles if r.role == StaffRole.LEADER and r.group_id),
         account_id=account.id if account is not None else None,
         username=account.username if account is not None else None,

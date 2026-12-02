@@ -107,7 +107,7 @@ def main_menu(_: Translator, access: Access, *, is_registered: bool) -> ReplyKey
         if access.is_admin:
             row.append(KeyboardButton(text=_("btn.admin")))
         b.row(*row)
-    if not access.sees_all:  # students, and group leaders (who are usually students too)
+    if not (access.sees_all or access.tutor_group_ids):  # students, and group leaders (usually students too)
         if is_registered:
             b.row(KeyboardButton(text=_("btn.profile")), KeyboardButton(text=_("btn.certificates")))
         else:

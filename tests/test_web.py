@@ -158,10 +158,10 @@ async def test_tutor_and_admin(web, h):
     assert (await tutor.get("/api/students?q=ab76")).json()["total"] == 1  # document number
     r = await tutor.patch(f"/api/students/{s2.id}", json={"group_id": g1.id, "doc_number": "ab 7654322"})
     assert r.json()["group"]["name"] == "SE-24-01" and r.json()["document"]["number"] == "AB7654322"
-    assert (await tutor.delete(f"/api/students/{s2.id}")).status_code == 403
+    assert (await tutor.delete(f"/api/students/{s2.id}")).status_code == 204  # tutors manage their groups
 
     admin = await login_as(web, h, "admin1", StaffRole.ADMIN)
-    assert (await admin.delete(f"/api/students/{s2.id}")).status_code == 204
+    assert (await admin.delete(f"/api/students/{s2.id}")).status_code == 404
     detail = (await admin.get(f"/api/students/{s1.id}")).json()
     assert detail["can_delete"] and [e["action"] for e in detail["history"]] == ["student.register"]
 

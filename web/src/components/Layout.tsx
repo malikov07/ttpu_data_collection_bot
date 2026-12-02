@@ -2,6 +2,7 @@ import clsx from "clsx";
 import {
   Activity,
   Award,
+  CalendarCheck,
   GraduationCap,
   KeyRound,
   LayoutDashboard,
@@ -23,16 +24,19 @@ interface NavItem {
   to: string;
   label: MessageKey;
   icon: LucideIcon;
+  /** Shown to tutors too (scoped to their groups); the rest is for admins only. */
+  managers?: boolean;
 }
 
 const MAIN: NavItem[] = [
   { to: "/", label: "nav.dashboard", icon: LayoutDashboard },
   { to: "/students", label: "nav.students", icon: GraduationCap },
   { to: "/certificates", label: "nav.certificates", icon: Award },
+  { to: "/attendance", label: "nav.attendance", icon: CalendarCheck },
   { to: "/groups", label: "nav.groups", icon: UsersRound },
 ];
 const ADMIN: NavItem[] = [
-  { to: "/accounts", label: "nav.accounts", icon: ShieldCheck },
+  { to: "/accounts", label: "nav.accounts", icon: ShieldCheck, managers: true },
   { to: "/activity", label: "nav.activity", icon: Activity },
   { to: "/settings", label: "nav.settings", icon: Settings },
 ];
@@ -87,12 +91,12 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <Logo />
       <nav className="mt-8 flex-1 space-y-6 overflow-y-auto">
         <NavGroup items={MAIN} onNavigate={onNavigate} />
-        {user.is_admin && (
+        {user.can_manage_accounts && (
           <div>
             <p className="mb-2 px-3 text-[11px] font-semibold tracking-wider text-brand-300 uppercase">
               {t("nav.section_admin")}
             </p>
-            <NavGroup items={ADMIN} onNavigate={onNavigate} />
+            <NavGroup items={ADMIN.filter((i) => user.is_admin || i.managers)} onNavigate={onNavigate} />
           </div>
         )}
       </nav>

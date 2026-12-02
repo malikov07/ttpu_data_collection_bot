@@ -15,12 +15,12 @@ from sqlalchemy import and_, exists, func, not_, or_, select
 
 from app.db import repo
 from app.db.models import REQUIRED_DOCUMENTS, AuditLog, DocType, Document, DocumentKind, Gender, Group, Student, User
-from app.services import vision
+from app.services import attendance, vision
 from app.services.documents import ALLOWED, IMAGE_MIMES, MAX_FILE_MB, fetch_file, upload_path
 from app.services.export import students_xlsx
 from app.services.prefs import load_prefs
 from app.services.validators import ValidationError, age_on, normalize_name_part, normalize_phone
-from app.web.deps import DB, AdminUser, BotDep, SettingsDep, StaffUser
+from app.web.deps import DB, BotDep, SettingsDep, StaffUser
 from app.web.serializers import certificate_json, student_json
 
 log = logging.getLogger(__name__)
@@ -105,7 +105,7 @@ async def _get_visible(session: DB, user: StaffUser, student_id: int) -> Student
 
 
 @router.get("/{student_id}")
-async def get_student(student_id: int, user: StaffUser, session: DB) -> dict:
+async def get_student(student_id: int, user: StaffUser, session: DB, settings: SettingsDep) -> dict:
     student = await _get_visible(session, user, student_id)
     history = (
         await session.scalars(
@@ -118,7 +118,10 @@ async def get_student(student_id: int, user: StaffUser, session: DB) -> dict:
     data = student_json(student)
     data["certificates"] = [certificate_json(c) for c in student.certificates]
     data["can_edit"] = user.can_edit_group(student.group_id)
-    data["can_delete"] = user.access.is_admin
+    data["can_delete"] = user.access.can_manage_group(student.group_id)
+    prefs = await load_prefs(session, settings)
+    figures = await attendance.figures_for(session, [student], attendance.local_today(settings))
+    data["attendance"] = {**figures[student.id].as_dict(prefs), "limits": {"warn": prefs.warn_limit, "expel": prefs.expel_limit}}
     data["history"] = [{"at": h.at.isoformat(), "actor": h.actor, "action": h.action, "details": h.details} for h in history]
     return data
 
@@ -213,12 +216,14 @@ async def update_student(student_id: int, body: StudentPatch, user: StaffUser, s
         )
         await session.commit()
     session.expire_all()
-    return await get_student(student_id, user, session)
+    return await get_student(student_id, user, session, settings)
 
 
 @router.delete("/{student_id}", status_code=204)
-async def delete_student(student_id: int, user: AdminUser, session: DB) -> None:
+async def delete_student(student_id: int, user: StaffUser, session: DB) -> None:
     student = await _get_visible(session, user, student_id)
+    if not user.access.can_manage_group(student.group_id):  # admins, and tutors of this group
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "admin_only")
     summary = f"{student.full_name} · {student.group.name}"
     await repo.delete_student(session, student)
     await repo.audit(session, user.username, "student.delete", entity="student", entity_id=student_id, summary=summary)
@@ -341,7 +346,7 @@ async def replace_document(
         )
     await session.commit()
     session.expire_all()
-    return await get_student(student_id, user, session)
+    return await get_student(student_id, user, session, settings)
 
 
 # ------------------------------------------------------------------ export

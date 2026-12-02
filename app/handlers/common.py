@@ -51,9 +51,11 @@ async def show_main_menu(
     if text is None:
         if access.is_staff:
             account = await repo.get_account_by_telegram(session, user.id)
-            groups = [r.group.name for r in (account.roles if account else []) if r.role == StaffRole.LEADER and r.group]
+            roles = account.roles if account else []
+            groups = [r.group.name for r in roles if r.role == StaffRole.LEADER and r.group]
+            tutor_groups = [r.group.name for r in roles if r.role == StaffRole.TUTOR and r.group]
             name = account.label if account else (user.first_name or "")
-            text = _("welcome.staff", name=escape(name), roles=render_roles(_, access, groups))
+            text = _("welcome.staff", name=escape(name), roles=render_roles(_, access, groups, tutor_groups))
         elif student:
             text = _("welcome.back", name=escape(student.first_name or student.full_name))
             if any(student.document(kind) is None for kind in PAGED if kind not in OPTIONAL_DOCUMENTS):

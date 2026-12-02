@@ -69,7 +69,7 @@ async def stats(user: StaffUser, session: DB, settings: SettingsDep) -> dict:
 @router.get("/settings")
 async def get_settings_route(user: AdminUser, session: DB, settings: SettingsDep) -> dict:
     prefs = await load_prefs(session, settings)
-    return {"prefs": prefs.model_dump(), "environment": {"timezone": settings.timezone}}
+    return {"prefs": prefs.model_dump(mode="json"), "environment": {"timezone": settings.timezone}}
 
 
 @router.put("/settings")
@@ -79,7 +79,8 @@ async def put_settings(body: dict, user: AdminUser, session: DB, settings: Setti
         new = Prefs(**{**current.model_dump(), **body})
     except PydanticValidationError:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, {"error": "invalid_settings"}) from None
-    changes = {k: [v, getattr(new, k)] for k, v in current.model_dump().items() if getattr(new, k) != v}
+    before, after = current.model_dump(mode="json"), new.model_dump(mode="json")  # JSON-safe for the audit log
+    changes = {k: [v, after[k]] for k, v in before.items() if after[k] != v}
     if changes:
         await save_prefs(session, new)
         await repo.audit(session, user.username, "settings.edit", details=changes)

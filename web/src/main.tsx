@@ -11,6 +11,7 @@ import "./index.css";
 import { ApiError } from "./lib/api";
 import { RequireAuth } from "./lib/auth";
 import { ActivityPage } from "./pages/Activity";
+import { AttendanceGroupPage, AttendancePage } from "./pages/Attendance";
 import { CertificatesPage } from "./pages/Certificates";
 import { DashboardPage } from "./pages/Dashboard";
 import { GroupsPage } from "./pages/Groups";
@@ -73,7 +74,9 @@ function App() {
         <Route path="certificates" element={<CertificatesPage />} />
         <Route path="groups" element={<GroupsPage />} />
         <Route path="password" element={<ChangePasswordPage />} />
-        <Route path="accounts" element={<RequireAuth admin><AccountsPage /></RequireAuth>} />
+        <Route path="attendance" element={<AttendancePage />} />
+        <Route path="attendance/:groupId" element={<AttendanceGroupPage />} />
+        <Route path="accounts" element={<RequireAuth manager><AccountsPage /></RequireAuth>} />
         <Route path="activity" element={<RequireAuth admin><ActivityPage /></RequireAuth>} />
         <Route path="settings" element={<RequireAuth admin><SettingsPage /></RequireAuth>} />
         <Route path="*" element={<NotFound />} />

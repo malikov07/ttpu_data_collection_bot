@@ -76,6 +76,13 @@ class CertStatus(StrEnum):
     REJECTED = "rejected"
 
 
+class AttendanceStatus(StrEnum):
+    """A mark for one student at one pair. No mark means the student was present."""
+
+    ABSENT = "absent"  # unexcused: counts toward the warning / expulsion limits
+    EXCUSED = "excused"  # illness, official leave…: does not count toward the limits
+
+
 def _enum(e: type[StrEnum]) -> Enum:
     # Store enum *values* as plain strings so the DB stays readable and portable.
     return Enum(e, native_enum=False, length=16, values_callable=lambda x: [m.value for m in x])
@@ -196,6 +203,45 @@ class Certificate(Base):
     student: Mapped[Student] = relationship(back_populates="certificates")
 
 
+class Lesson(Base):
+    """One pair (class period) of one group on one date, taken from the EduPage timetable.
+
+    Pairs that already happened, or that have marks, are never changed by the timetable sync.
+    ``details`` lists what happens in the pair (subgroups can have different subjects):
+    [{"subject", "teacher", "room", "subgroup"}].
+    """
+
+    __tablename__ = "lessons"
+    __table_args__ = (UniqueConstraint("group_id", "date", "period", name="uq_lesson_group_date_period"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), index=True)
+    date: Mapped[date] = mapped_column(Date, index=True)
+    period: Mapped[int] = mapped_column(Integer)
+    starts: Mapped[str] = mapped_column(String(5))  # "09:00"
+    ends: Mapped[str] = mapped_column(String(5))
+    subject: Mapped[str] = mapped_column(String(200))  # main subject, for the column header
+    details: Mapped[list[dict]] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
+
+    group: Mapped[Group] = relationship()
+
+
+class Attendance(Base):
+    """A student's mark at one pair (absent or excused). Present students have no row."""
+
+    __tablename__ = "attendance"
+    __table_args__ = (UniqueConstraint("lesson_id", "student_id", name="uq_attendance_lesson_student"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    lesson_id: Mapped[int] = mapped_column(ForeignKey("lessons.id", ondelete="CASCADE"), index=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"), index=True)
+    status: Mapped[AttendanceStatus] = mapped_column(_enum(AttendanceStatus))
+    marked_by: Mapped[str] = mapped_column(String(64))
+    marked_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
+
+
 class Account(Base):
     """A staff member: signs in to the website with username + password and
     uses the bot's staff features after /login in Telegram."""
@@ -226,7 +272,11 @@ class Account(Base):
 
 
 class Staff(Base):
-    """A role of an account: admin, tutor (all groups) or leader of one group."""
+    """A role of an account: admin, leader of one group, or tutor.
+
+    A tutor has one row per group they look after. A tutor row without a group
+    (accounts made before tutors had groups) means "all groups".
+    """
 
     __tablename__ = "staff"
     __table_args__ = (UniqueConstraint("account_id", "role", "group_id", name="uq_staff_account_role_group"),)

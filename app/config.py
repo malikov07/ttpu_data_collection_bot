@@ -30,6 +30,8 @@ class Settings(BaseSettings):
 
     # --- EduPage (public timetable; admins import group names from it) --------
     edupage_url: str = "https://ttpu.edupage.org"
+    # Pull pairs from the EduPage timetable every hour for the attendance journal.
+    attendance_sync: bool = True
 
     # --- Backups ---------------------------------------------------------------
     backup_enabled: bool = True

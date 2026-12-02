@@ -14,7 +14,13 @@ export interface Me {
   name: string | null;
   role: Role;
   is_admin: boolean;
+  /** Any tutor (of some groups, or of all). */
   is_tutor: boolean;
+  /** Admin, or tutor of all groups. */
+  sees_all: boolean;
+  /** Admins, and tutors (for the leader accounts of their groups). */
+  can_manage_accounts: boolean;
+  tutor_groups: { id: number; name: string }[];
   leader_groups: { id: number; name: string }[];
   must_change_password: boolean;
   telegram_connected: boolean;
@@ -66,6 +72,7 @@ export interface StudentDetail extends Student {
   can_edit: boolean;
   can_delete: boolean;
   history: HistoryEntry[];
+  attendance: AttendanceFigures & { limits: Limits };
 }
 
 export interface FilePage {
@@ -141,6 +148,11 @@ export interface Prefs {
   max_document_pages: number;
   min_student_age: number;
   max_student_age: number;
+  warn_limit: number;
+  expel_limit: number;
+  semester_start: string | null;
+  semester_end: string | null;
+  holidays: string[];
 }
 
 export interface SettingsPayload {
@@ -157,4 +169,79 @@ export interface AuditEntry {
   entity_id: number | null;
   summary: string | null;
   details: Record<string, unknown> | null;
+}
+
+// ------------------------------------------------------------------ attendance
+
+export type MarkStatus = "absent" | "excused";
+export type AttendanceStatus = "ok" | "warning" | "expel";
+export interface Limits {
+  warn: number;
+  expel: number;
+}
+
+export interface AttendanceFigures {
+  absent: number;
+  excused: number;
+  held: number;
+  /** 0..1, null before the first pair. */
+  rate: number | null;
+  limit_used: number;
+  status: AttendanceStatus;
+}
+
+export interface LessonDetail {
+  subject: string;
+  teacher: string;
+  room: string;
+  sub: string;
+}
+
+export interface Lesson {
+  id: number;
+  date: string;
+  period: number;
+  starts: string;
+  ends: string;
+  subject: string;
+  details: LessonDetail[];
+}
+
+export interface AttendanceWeek {
+  group: { id: number; name: string };
+  today: string;
+  week: { start: string; end: string };
+  range: { first: string | null; last: string | null };
+  lessons: Lesson[];
+  students: ({ id: number; full_name: string } & AttendanceFigures)[];
+  marks: { lesson_id: number; student_id: number; status: MarkStatus }[];
+  held: number;
+  limits: Limits;
+  can_edit: boolean;
+}
+
+export interface AttendanceSummary {
+  today: string;
+  limits: Limits;
+  groups: {
+    id: number;
+    name: string;
+    students: number;
+    held: number;
+    absent: number;
+    excused: number;
+    rate: number | null;
+    warning: number;
+    expel: number;
+  }[];
+  at_risk: ({ id: number; full_name: string; group: { id: number; name: string } } & AttendanceFigures)[];
+  last_sync: string | null;
+}
+
+export interface SyncReport {
+  created: number;
+  updated: number;
+  removed: number;
+  groups: Record<string, "ok" | "not_in_edupage">;
+  error: string | null;
 }

@@ -3,7 +3,7 @@
 Student data collection for **Turin Polytechnic University in Tashkent**:
 
 - **Telegram bot:** students photograph their passport or ID card. The bot reads their data from it, then collects phone, group, a 3×4 photo, a CV and the other documents the university needs.
-- **Staff website:** admins, tutors and group leaders sign in with a **login and password** to view, filter, edit and export students.
+- **Staff website:** admins, tutors and group leaders sign in with a **login and password** to view, filter, edit and export students, and keep the **attendance journal**.
 - **Staff in the bot:** the same staff can browse, search, edit and export students from Telegram after `/login`.
 
 Everything runs as **one process** on one server with **PostgreSQL** (SQLite for local testing). The interface is in **Uzbek, Russian and English**.
@@ -11,10 +11,13 @@ Everything runs as **one process** on one server with **PostgreSQL** (SQLite for
 | | Student | Group leader | Tutor | Admin |
 |---|---|---|---|---|
 | Fill in own data once (bot) | ✔ | ✔ (leaders are usually students too) | | |
-| See students (website + bot) | | their group | all groups | all groups |
-| Edit students, replace files | | their group | ✔ | ✔ |
-| Delete students | | | | ✔ |
-| Groups, staff accounts, settings, activity log | | | | ✔ |
+| See students (website + bot) | | their group | their groups | all groups |
+| Edit students, replace files, mark attendance | | their group | their groups | ✔ |
+| Delete students | | | their groups | ✔ |
+| Group leader accounts | | | of their groups | ✔ |
+| Groups, tutors, admins, settings, activity log | | | | ✔ |
+
+A tutor is given one or more groups (**Staff accounts → New account → Tutor**, then tick the groups; **Change groups** later). A tutor with **All groups** ticked sees every group. Tutors never see admins, other tutors, or leaders of other groups.
 
 ---
 
@@ -166,6 +169,16 @@ Server settings live in `.env` (see [.env.example](.env.example)). Admins can ch
 | Notify group leaders | Telegram message to leaders about new students |
 | Minimum / maximum age | Checked against the date of birth in the document |
 | Max CV pages as photos | 1–10 |
+| Attendance limits | Warning **above** N missed pairs, expulsion **at** M (default 25 / 37). Only unexcused absences (A) count |
+| Semester start / end | Pairs are only created inside these dates (no start = from the current week) |
+| Holidays | Days without pairs |
+
+## Attendance
+
+- Pairs come from the public **EduPage** timetable: every hour (`ATTENDANCE_SYNC=true`), or **Settings → Sync timetable**. Each published timetable covers its Monday–Sunday, cut short where the next one starts. Blocks longer than 3 periods (events) are skipped.
+- **Attendance** shows each group's totals and the students close to or over the limits; open a group for the weekly journal. Click a cell: empty → **A** (absent) → **E** (excused) → empty. Empty = present.
+- A sync never changes or removes a pair that has marks, and past days are final. Future unmarked pairs follow the timetable; unmarked pairs on holidays or outside the semester are removed.
+- Only registered students appear. Every change is in the activity log.
 
 ## Staff features
 
@@ -177,7 +190,8 @@ Server settings live in `.env` (see [.env.example](.env.example)). Admins can ch
 | Edit document number / expiry / PINFL, replace files | ✔ | |
 | Review certificates (accept / reject with a reason) | ✔ | ✔ `/certificates` |
 | Excel export (in the user's language) | ✔ | ✔ `/export` |
-| Delete students (admins) | ✔ | ✔ |
+| Attendance journal, totals, students at risk | ✔ | |
+| Delete students (admins, tutors of the group) | ✔ | ✔ |
 | Groups (incl. import from EduPage), staff accounts, settings (admins) | ✔ | ✔ `/admin` |
 | Activity log (admins) | ✔ | |
 
