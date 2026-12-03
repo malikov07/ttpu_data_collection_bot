@@ -9,6 +9,7 @@ import {
   Eye,
   GraduationCap,
   Grid3x3,
+  Info,
   OctagonX,
   RefreshCw,
   TrendingUp,
@@ -89,7 +90,7 @@ function SyncButton({ onDark }: { onDark?: boolean }) {
 // ------------------------------------------------------------------ dashboard
 
 export function AttendancePage() {
-  const { t, locale } = useI18n();
+  const { t, locale, lang } = useI18n();
   const user = useUser();
   const { data, isLoading } = useQuery({
     queryKey: ["attendance", "summary"],
@@ -97,7 +98,11 @@ export function AttendancePage() {
   });
   if (isLoading || !data) return <PageLoader />;
   const tot = data.totals;
-  const todayLabel = new Date(`${data.today}T12:00:00`).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" });
+  // Browsers lack Uzbek month names ("2026 M12 3"), so Uzbek gets a numeric date.
+  const todayLabel =
+    lang === "uz"
+      ? data.today.split("-").reverse().join(".")
+      : new Date(`${data.today}T12:00:00`).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" });
 
   return (
     <>
@@ -382,8 +387,14 @@ export function AttendanceGroupPage() {
   const countWarn = all.filter((f) => f.status === "warning").length;
   const countExpel = all.filter((f) => f.status === "expel").length;
 
-  const weekAbsent = (studentId: number) =>
-    data.lessons.reduce((n, l) => n + (marks.get(key(l.id, studentId)) === "absent" ? 1 : 0), 0);
+  const weekCount = (studentId: number, status: MarkStatus) =>
+    data.lessons.reduce((n, l) => n + (marks.get(key(l.id, studentId)) === status ? 1 : 0), 0);
+  const sinceIso = data.semester.start ?? data.range.first;
+  const since = sinceIso ? `${dayMonth(sinceIso)}.${sinceIso.slice(0, 4)}` : "—";
+  const weekLabel = isCurrentWeek ? t("attendance.week_total") : t("attendance.week_head", { range: `${dayMonth(data.week.start)}–${dayMonth(data.week.end)}` });
+  // Semester figures stay pinned to the right on wide screens while the days scroll.
+  const pinned = "xl:sticky xl:right-0 xl:shadow-[-10px_0_12px_-10px_rgba(15,23,42,0.25)]";
+  const semGrid = "grid grid-cols-[5.25rem_4rem_3.5rem_minmax(5.5rem,auto)] items-center gap-x-3";
 
   return (
     <>
@@ -398,7 +409,10 @@ export function AttendanceGroupPage() {
         rateLabel={t("attendance.avg_rate")}
         rateHint={t("attendance.hero_hint")}
       >
-        <dl className="flex flex-wrap gap-x-8 gap-y-3 text-sm">
+        <dl className="flex flex-wrap items-center gap-x-8 gap-y-3 text-sm">
+          <p className="text-xs font-semibold tracking-wider text-indigo-200 uppercase">
+            {t("attendance.total")} · {t("attendance.since", { date: since })}
+          </p>
           {[
             [t("attendance.kpi_students"), data.students.length, "bg-indigo-300"],
             [t("attendance.col_held"), data.held, "bg-sky-300"],
@@ -452,6 +466,10 @@ export function AttendanceGroupPage() {
             </Badge>
           )}
         </div>
+        <p className="flex items-start gap-2 border-b border-slate-100 bg-indigo-50/50 px-5 py-2 text-[13px] text-slate-600">
+          <Info className="mt-0.5 size-4 shrink-0 text-indigo-500" />
+          {t("attendance.cols_note", { week: weekLabel, date: since, n: data.held })}
+        </p>
 
         {!data.students.length ? (
           <EmptyState icon={<CalendarCheck className="size-6" />} title={t("attendance.no_students")} />
@@ -476,8 +494,14 @@ export function AttendanceGroupPage() {
                       {d.date === data.today && <span className="ml-1 font-semibold">· {t("attendance.today")}</span>}
                     </th>
                   ))}
-                  <th colSpan={4} className="border-l border-white/10 px-2 py-2 text-center font-semibold text-white">
-                    {t("attendance.total")}
+                  <th colSpan={2} className="border-l border-white/10 bg-[#312E81] px-2 py-2 text-center font-semibold whitespace-nowrap text-white">
+                    {weekLabel}
+                  </th>
+                  <th className={clsx(pinned, "z-10 border-l border-white/10 bg-[#1E1B4B] px-4 py-2 text-left whitespace-nowrap")}>
+                    <span className="font-semibold text-white">{t("attendance.total")}</span>
+                    <span className="ml-1.5 font-normal text-indigo-200">
+                      · {t("attendance.since", { date: since })} · {t("attendance.semester_held", { n: data.held })}
+                    </span>
                   </th>
                 </tr>
                 <tr className="bg-indigo-50">
@@ -498,12 +522,20 @@ export function AttendanceGroupPage() {
                       </th>
                     )),
                   )}
-                  <th className="border-l border-indigo-100 px-2 py-1.5 text-right font-medium whitespace-nowrap text-indigo-900">
-                    {t("attendance.week_total")}
+                  <th title={t("attendance.col_absent")} className="w-11 border-l border-indigo-100 bg-indigo-100/60 px-1 py-1.5 text-center">
+                    <span className="inline-flex size-6 items-center justify-center rounded bg-red-100 text-xs font-semibold text-red-700">A</span>
                   </th>
-                  <th className="px-2 py-1.5 text-right font-medium text-indigo-900">{t("attendance.col_absent")}</th>
-                  <th className="px-2 py-1.5 text-right font-medium text-indigo-900">{t("attendance.col_excused")}</th>
-                  <th className="px-3 py-1.5 text-left font-medium text-indigo-900">{t("attendance.col_rate")}</th>
+                  <th title={t("attendance.col_excused")} className="w-11 bg-indigo-100/60 px-1 py-1.5 text-center">
+                    <span className="inline-flex size-6 items-center justify-center rounded bg-blue-100 text-xs font-semibold text-blue-800">E</span>
+                  </th>
+                  <th className={clsx(pinned, "z-10 border-l border-indigo-100 bg-indigo-50 px-4 py-1.5 font-medium text-indigo-900")}>
+                    <div className={clsx(semGrid, "text-left text-[11px] leading-tight")}>
+                      <span>{t("attendance.col_absent")} <span className="font-normal text-slate-400">/ {data.limits.expel}</span></span>
+                      <span className="text-right">{t("attendance.col_excused")}</span>
+                      <span className="text-center">{t("attendance.col_rate")}</span>
+                      <span>{t("attendance.col_status")}</span>
+                    </div>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 tabular">
@@ -555,15 +587,46 @@ export function AttendanceGroupPage() {
                           );
                         }),
                       )}
-                      <td className="border-l border-slate-200 px-2 text-right text-slate-600">{weekAbsent(s.id)}</td>
-                      <td className="px-2 text-right font-semibold text-slate-900">{f.absent}</td>
-                      <td className="px-2 text-right text-slate-600">{f.excused}</td>
-                      <td className="px-3">
-                        <div className="flex items-center gap-2">
-                          <span className={clsx("w-12 rounded-md px-1.5 py-0.5 text-center text-xs font-semibold ring-1 ring-inset ring-transparent", LEVEL[rateLevel(f.rate)].pill)}>
+                      {(["absent", "excused"] as const).map((st, i) => {
+                        const n = weekCount(s.id, st);
+                        return (
+                          <td
+                            key={st}
+                            className={clsx(
+                              "bg-indigo-50/40 px-1 text-center",
+                              i === 0 && "border-l border-slate-200",
+                              !n ? "text-slate-300" : st === "absent" ? "font-semibold text-red-700" : "font-semibold text-blue-800",
+                            )}
+                          >
+                            {n || "·"}
+                          </td>
+                        );
+                      })}
+                      <td className={clsx(pinned, "z-10 border-l border-slate-200 bg-white px-4 py-1.5 group-hover:bg-slate-50")}>
+                        <div className={semGrid}>
+                          <div title={t("attendance.limits", { warn: data.limits.warn, expel: data.limits.expel })}>
+                            <span className={clsx("font-semibold", f.status === "expel" ? "text-red-700" : f.status === "warning" ? "text-amber-700" : "text-slate-900")}>
+                              {f.absent}
+                            </span>
+                            <span className="text-xs text-slate-400"> / {data.limits.expel}</span>
+                            <div className="mt-1 h-1 overflow-hidden rounded-full bg-slate-100">
+                              <div
+                                className={clsx("h-full rounded-full", f.status === "expel" ? "bg-red-500" : f.status === "warning" ? "bg-amber-500" : "bg-emerald-500")}
+                                style={{ width: `${Math.round(f.limit_used * 100)}%` }}
+                              />
+                            </div>
+                          </div>
+                          <span className={clsx("text-right", f.excused ? "text-blue-800" : "text-slate-400")}>{f.excused}</span>
+                          <span className={clsx("justify-self-center rounded-md px-1.5 py-0.5 text-center text-xs font-semibold", LEVEL[rateLevel(f.rate)].pill)}>
                             {percent(f.rate)}
                           </span>
-                          <StatusBadge status={f.status} />
+                          {f.status === "ok" ? (
+                            <span className="text-xs text-slate-400">{t("attendance.status_ok")}</span>
+                          ) : (
+                            <span>
+                              <StatusBadge status={f.status} />
+                            </span>
+                          )}
                         </div>
                       </td>
                     </tr>

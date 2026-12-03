@@ -84,6 +84,10 @@ async def group_week(group_id: int, user: StaffUser, session: DB, settings: Sett
         ],
         "marks": marks,
         "held": held,
+        "semester": {
+            "start": prefs.semester_start.isoformat() if prefs.semester_start else None,
+            "end": prefs.semester_end.isoformat() if prefs.semester_end else None,
+        },
         "limits": _limits(prefs),
         "can_edit": user.access.can_edit_group(group_id),
     }

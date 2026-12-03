@@ -216,6 +216,7 @@ export interface AttendanceWeek {
   students: ({ id: number; full_name: string } & AttendanceFigures)[];
   marks: { lesson_id: number; student_id: number; status: MarkStatus }[];
   held: number;
+  semester: { start: string | null; end: string | null };
   limits: Limits;
   can_edit: boolean;
 }
