@@ -42,11 +42,15 @@ function StatCard({
 }
 
 function RegistrationsChart({ data }: { data: Stats["per_day"] }) {
-  const { locale, t } = useI18n();
+  const { locale, lang, t } = useI18n();
   const max = Math.max(1, ...data.map((d) => d.count));
   const total = data.reduce((s, d) => s + d.count, 0);
   if (total === 0) return <p className="py-16 text-center text-sm text-slate-400">{t("dashboard.no_data")}</p>;
-  const label = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(locale, { day: "numeric", month: "short" });
+  // Browsers lack Uzbek month names ("M11 4"), so Uzbek gets dd.mm.
+  const label = (iso: string) =>
+    lang === "uz"
+      ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}`
+      : new Date(`${iso}T12:00:00`).toLocaleDateString(locale, { day: "numeric", month: "short" });
   return (
     <div>
       <div className="flex h-44 items-end gap-[3px]">
