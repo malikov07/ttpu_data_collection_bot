@@ -30,10 +30,10 @@ function StatCard({
   tone?: keyof typeof STAT_TONES;
 }) {
   const body = (
-    <Card className="flex items-center gap-4 p-5 transition-shadow hover:shadow-md">
-      <div className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${STAT_TONES[tone]}`}>{icon}</div>
+    <Card className="flex h-full flex-col items-start gap-3 p-4 transition-shadow hover:shadow-md sm:flex-row sm:items-center sm:gap-4 sm:p-5">
+      <div className={`flex size-10 shrink-0 items-center justify-center rounded-xl sm:size-11 ${STAT_TONES[tone]}`}>{icon}</div>
       <div className="min-w-0">
-        <p className="truncate text-[13px] font-medium text-slate-500">{label}</p>
+        <p className="text-[13px] leading-snug font-medium text-slate-500 sm:truncate">{label}</p>
         <p className="mt-0.5 text-2xl font-semibold tracking-tight text-slate-900 tabular">{value.toLocaleString()}</p>
       </div>
     </Card>
@@ -187,7 +187,7 @@ export function DashboardPage() {
 
       <AttendanceStrip />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard tone="indigo" label={t("dashboard.students")} value={data.students} icon={<GraduationCap className="size-5" />} to="/students" />
         <StatCard tone="sky" label={t("dashboard.groups")} value={data.groups} icon={<UsersRound className="size-5" />} to="/groups" />
         <StatCard tone="emerald" label={t("dashboard.today")} value={data.today} icon={<CalendarCheck className="size-5" />} />

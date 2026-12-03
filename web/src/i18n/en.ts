@@ -12,6 +12,7 @@ export const en = {
   "nav.section_admin": "Administration",
   "nav.collapse": "Collapse menu",
   "nav.expand": "Expand menu",
+  "nav.more": "Menu",
   "nav.password": "Change password",
 
   "action.save": "Save",
@@ -448,6 +449,7 @@ export const en = {
   "attendance.cols_note": "“{week}” counts only the days shown here. “Semester” counts every pair since {date}: {n} held so far. Attendance % and the warning/expulsion limits use the semester figures.",
   "attendance.absent_short": "A",
   "attendance.excused_short": "E",
+  "attendance.present": "Present",
   "student.attendance": "Attendance",
   "student.attendance_summary": "{absent} missed · {excused} excused · {held} pairs held",
   "settings.attendance": "Attendance",

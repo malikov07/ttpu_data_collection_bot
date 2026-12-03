@@ -14,6 +14,7 @@ export const uz: Record<MessageKey, string> = {
   "nav.section_admin": "Boshqaruv",
   "nav.collapse": "Menyuni yigʻish",
   "nav.expand": "Menyuni ochish",
+  "nav.more": "Menyu",
   "nav.password": "Parolni oʻzgartirish",
 
   "action.save": "Saqlash",
@@ -450,6 +451,7 @@ export const uz: Record<MessageKey, string> = {
   "attendance.cols_note": "«{week}» — faqat shu yerda koʻrsatilgan kunlar. «Semestr» — {date} dan beri barcha juftliklar: {n} ta oʻtdi. Davomat foizi va ogohlantirish/chetlatish limitlari semestr boʻyicha hisoblanadi.",
   "attendance.absent_short": "A",
   "attendance.excused_short": "E",
+  "attendance.present": "Keldi",
   "student.attendance": "Davomat",
   "student.attendance_summary": "Qoldirgan: {absent} · sababli: {excused} · oʻtilgan juftliklar: {held}",
   "settings.attendance": "Davomat",

@@ -37,6 +37,8 @@ const MAIN: NavItem[] = [
   { to: "/attendance", label: "nav.attendance", icon: CalendarCheck },
   { to: "/groups", label: "nav.groups", icon: UsersRound },
 ];
+/** Phone tab bar: the everyday pages; everything else is behind "Menu". */
+const TABS = MAIN.filter((i) => i.to !== "/certificates");
 const ADMIN: NavItem[] = [
   { to: "/accounts", label: "nav.accounts", icon: ShieldCheck, managers: true },
   { to: "/activity", label: "nav.activity", icon: Activity },
@@ -260,10 +262,52 @@ export function Layout() {
           <span className="text-sm font-semibold">{t("app.name")}</span>
         </header>
         {/* With the menu folded away the pages get more room. */}
-        <main className={clsx("mx-auto w-full px-4 py-6 sm:px-6 lg:py-10", collapsed ? "max-w-[100rem] lg:px-8" : "max-w-7xl lg:px-10")}>
+        <main
+          className={clsx(
+            "mx-auto w-full px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 lg:py-10",
+            collapsed ? "max-w-[100rem] lg:px-8" : "max-w-7xl lg:px-10",
+          )}
+        >
           <Outlet />
         </main>
       </div>
+
+      <BottomTabs onMenu={() => setOpen(true)} />
     </div>
+  );
+}
+
+/** App-style tab bar on phones and tablets (the sidebar takes over on desktop). */
+function BottomTabs({ onMenu }: { onMenu: () => void }) {
+  const { t } = useI18n();
+  const item = "flex flex-1 flex-col items-center justify-center gap-1 pt-2 pb-1.5 text-[11px] font-medium transition-colors";
+  return (
+    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur lg:hidden">
+      <div className="mx-auto flex max-w-xl">
+        {TABS.map(({ to, label, icon: Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={to === "/"}
+            className={({ isActive }) => clsx(item, isActive ? "text-brand-700" : "text-slate-500 active:text-slate-900")}
+          >
+            {({ isActive }) => (
+              <>
+                <span className={clsx("flex h-7 w-12 items-center justify-center rounded-full transition-colors", isActive && "bg-brand-100")}>
+                  <Icon className="size-5" />
+                </span>
+                <span className="max-w-full truncate px-0.5">{t(label)}</span>
+              </>
+            )}
+          </NavLink>
+        ))}
+        <button type="button" onClick={onMenu} className={clsx(item, "text-slate-500 active:text-slate-900")}>
+          <span className="flex h-7 w-12 items-center justify-center rounded-full">
+            <Menu className="size-5" />
+          </span>
+          <span>{t("nav.more")}</span>
+        </button>
+      </div>
+    </nav>
   );
 }

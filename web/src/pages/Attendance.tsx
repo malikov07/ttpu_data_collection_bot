@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   CalendarCheck,
   CalendarDays,
+  Check,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -128,7 +129,7 @@ export function AttendancePage() {
         </Card>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
             <KpiTile
               tone="indigo"
               icon={<GraduationCap className="size-[18px]" />}
@@ -158,6 +159,7 @@ export function AttendancePage() {
               hint={t("attendance.kpi_warning_hint", { n: data.limits.warn })}
             />
             <KpiTile
+              className="col-span-2 xl:col-span-1"
               tone="red"
               icon={<OctagonX className="size-[18px]" />}
               label={t("attendance.kpi_expel")}
@@ -190,7 +192,37 @@ export function AttendancePage() {
             {!data.at_risk.length ? (
               <p className="px-5 py-6 text-sm text-slate-500">{t("attendance.at_risk_none")}</p>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+              <ul className="divide-y divide-slate-100 md:hidden">
+                {data.at_risk.map((s) => (
+                  <li
+                    key={s.id}
+                    className={clsx("border-l-4 px-4 py-3", s.status === "expel" ? "border-l-red-500" : s.status === "warning" ? "border-l-amber-400" : "border-l-transparent")}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <Link to={`/students/${s.id}`} className="block truncate font-medium text-slate-900">
+                          {s.full_name}
+                        </Link>
+                        <Link to={`/attendance/${s.group.id}`} className="text-xs text-slate-500">
+                          {s.group.name}
+                        </Link>
+                      </div>
+                      <StatusBadge status={s.status} />
+                    </div>
+                    <div className="mt-2 flex items-center gap-3 text-sm tabular">
+                      <span className="font-medium text-slate-900">
+                        {s.absent} <span className="text-slate-400">/ {data.limits.expel}</span>
+                      </span>
+                      <div className="flex-1">
+                        <LimitBar figures={s} full />
+                      </div>
+                      <span className={rateTone(s.rate)}>{percent(s.rate)}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden overflow-x-auto md:block">
                 <table className="w-full min-w-[640px] text-sm">
                   <thead className="bg-slate-50/80 text-left text-xs font-medium text-slate-500">
                     <tr>
@@ -236,6 +268,7 @@ export function AttendancePage() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </Card>
         </>
@@ -244,9 +277,9 @@ export function AttendancePage() {
   );
 }
 
-export function LimitBar({ figures }: { figures: Pick<AttendanceFigures, "limit_used" | "status"> }) {
+export function LimitBar({ figures, full }: { figures: Pick<AttendanceFigures, "limit_used" | "status">; full?: boolean }) {
   return (
-    <div className="h-1.5 w-28 overflow-hidden rounded-full bg-slate-100">
+    <div className={clsx("h-1.5 overflow-hidden rounded-full bg-slate-100", full ? "w-full" : "w-28")}>
       <div
         className={clsx(
           "h-full rounded-full",
@@ -365,11 +398,11 @@ export function AttendanceGroupPage() {
   const dayMonth = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
   const isCurrentWeek = data.today >= data.week.start && data.today <= data.week.end;
 
-  const cycle = (lessonId: number, studentId: number) => {
+  const setMark = (lessonId: number, studentId: number, status: MarkStatus | null) => {
     if (!data.can_edit) return;
     const k = key(lessonId, studentId);
     const before = marks.get(k) ?? null;
-    const status = NEXT[before ?? ""];
+    if (before === status) return;
     setMarks((prev) => {
       const next = new Map(prev);
       if (status) next.set(k, status);
@@ -378,6 +411,7 @@ export function AttendanceGroupPage() {
     });
     save.mutate({ lesson_id: lessonId, student_id: studentId, status, before });
   };
+  const cycle = (lessonId: number, studentId: number) => setMark(lessonId, studentId, NEXT[marks.get(key(lessonId, studentId)) ?? ""]);
 
   const rates = data.students.map((s) => (figures.get(s.id) ?? s).rate).filter((r): r is number => r !== null);
   const groupRate = rates.length ? rates.reduce((x, y) => x + y, 0) / rates.length : null;
@@ -409,8 +443,8 @@ export function AttendanceGroupPage() {
         rateLabel={t("attendance.avg_rate")}
         rateHint={t("attendance.hero_hint")}
       >
-        <dl className="flex flex-wrap items-center gap-x-8 gap-y-3 text-sm">
-          <p className="text-xs font-semibold tracking-wider text-indigo-200 uppercase">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:flex sm:flex-wrap sm:items-center sm:gap-x-8 sm:gap-y-3">
+          <p className="col-span-2 text-xs font-semibold tracking-wider text-indigo-200 uppercase">
             {t("attendance.total")} · {t("attendance.since", { date: since })}
           </p>
           {[
@@ -431,7 +465,7 @@ export function AttendanceGroupPage() {
       </HeroBanner>
 
       <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5">
           <div className="flex items-center gap-1">
             <Button variant="secondary" size="sm" icon={<ChevronLeft className="size-4" />} onClick={() => go(shiftWeek(data.week.start, -7))}>
               <span className="sr-only">{t("attendance.prev_week")}</span>
@@ -448,7 +482,7 @@ export function AttendanceGroupPage() {
             </p>
           </div>
           {data.can_edit ? (
-            <div className="flex items-center gap-3 text-[13px] text-slate-500">
+            <div className="hidden items-center gap-3 text-[13px] text-slate-500 md:flex">
               <span className="inline-flex items-center gap-1.5">
                 <span className="inline-flex size-6 items-center justify-center rounded bg-red-100 text-xs font-semibold text-red-700">A</span>
                 {t("attendance.col_absent")}
@@ -474,7 +508,18 @@ export function AttendanceGroupPage() {
         {!data.students.length ? (
           <EmptyState icon={<CalendarCheck className="size-6" />} title={t("attendance.no_students")} />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <MobileJournal
+            key={`${groupId}:${data.week.start}`}
+            data={data}
+            days={days}
+            marks={marks}
+            figures={figures}
+            onSet={setMark}
+            weekday={weekday}
+            dayMonth={dayMonth}
+          />
+          <div className="hidden overflow-x-auto md:block">
             <table className="text-sm">
               <thead className="text-xs text-slate-500">
                 <tr className="bg-[#1E1B4B] text-indigo-100">
@@ -636,8 +681,181 @@ export function AttendanceGroupPage() {
             </table>
             {!data.lessons.length && <p className="px-5 py-6 text-sm text-slate-500">{t("attendance.no_lessons")}</p>}
           </div>
+          </>
         )}
       </Card>
     </>
+  );
+}
+
+// ------------------------------------------------------------------ phone view
+
+type Day = { date: string; lessons: Lesson[] };
+
+/** Today: the pair that has started most recently; other days: the first pair. */
+function defaultLesson(day: Day | undefined, today: string): number | undefined {
+  if (!day) return undefined;
+  if (day.date !== today) return day.lessons[0]?.id;
+  const now = new Date().toTimeString().slice(0, 5);
+  const started = day.lessons.filter((l) => l.starts && l.starts <= now);
+  return (started[started.length - 1] ?? day.lessons[0])?.id;
+}
+
+const PICK: { status: MarkStatus | null; on: string }[] = [
+  { status: null, on: "bg-emerald-50 text-emerald-700" },
+  { status: "absent", on: "bg-red-500 text-white" },
+  { status: "excused", on: "bg-blue-500 text-white" },
+];
+
+/** Phones: one pair at a time, with big present / A / E buttons per student. */
+function MobileJournal({
+  data,
+  days,
+  marks,
+  figures,
+  onSet,
+  weekday,
+  dayMonth,
+}: {
+  data: AttendanceWeek;
+  days: Day[];
+  marks: Map<string, MarkStatus>;
+  figures: Map<number, AttendanceFigures>;
+  onSet: (lessonId: number, studentId: number, status: MarkStatus | null) => void;
+  weekday: (iso: string) => string;
+  dayMonth: (iso: string) => string;
+}) {
+  const { t } = useI18n();
+  const [date, setDate] = useState(() => (days.some((d) => d.date === data.today) ? data.today : days[0]?.date));
+  const day = days.find((d) => d.date === date) ?? days[0];
+  const [lessonId, setLessonId] = useState(() => defaultLesson(day, data.today));
+  const lesson = day?.lessons.find((l) => l.id === lessonId) ?? day?.lessons[0];
+
+  if (!day || !lesson) return <p className="px-4 py-6 text-sm text-slate-500 md:hidden">{t("attendance.no_lessons")}</p>;
+
+  const statusOf = (studentId: number) => marks.get(key(lesson.id, studentId)) ?? null;
+  const countA = data.students.filter((s) => statusOf(s.id) === "absent").length;
+  const countE = data.students.filter((s) => statusOf(s.id) === "excused").length;
+  const chip = "flex shrink-0 flex-col items-center rounded-xl px-3 py-2 ring-1 ring-inset transition-colors";
+
+  return (
+    <div className="md:hidden">
+      <div className="flex gap-2 overflow-x-auto px-4 pt-3 pb-2 [scrollbar-width:none]">
+        {days.map((d) => {
+          const active = d.date === day.date;
+          const isToday = d.date === data.today;
+          const missed = d.lessons.reduce((n, l) => n + data.students.filter((s) => marks.get(key(l.id, s.id)) === "absent").length, 0);
+          return (
+            <button
+              key={d.date}
+              type="button"
+              onClick={() => {
+                setDate(d.date);
+                setLessonId(defaultLesson(d, data.today));
+              }}
+              className={clsx(
+                chip,
+                "min-w-[3.75rem]",
+                active ? "bg-[#1E1B4B] text-white ring-transparent" : isToday ? "bg-indigo-50 text-indigo-800 ring-indigo-200" : "bg-white text-slate-600 ring-slate-200",
+              )}
+            >
+              <span className="text-[11px] font-medium opacity-80">{isToday ? t("attendance.today") : weekday(d.date)}</span>
+              <span className="text-sm font-semibold tabular">{dayMonth(d.date)}</span>
+              <span className={clsx("mt-0.5 h-1.5 w-1.5 rounded-full", missed ? (active ? "bg-red-300" : "bg-red-500") : "bg-transparent")} />
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none]">
+        {day.lessons.map((l) => {
+          const active = l.id === lesson.id;
+          return (
+            <button
+              key={l.id}
+              type="button"
+              onClick={() => setLessonId(l.id)}
+              className={clsx(chip, "min-w-[4.5rem]", active ? "bg-indigo-600 text-white ring-transparent" : "bg-white text-slate-700 ring-slate-200")}
+            >
+              <span className="text-sm font-semibold">P{l.period}</span>
+              <span className={clsx("text-[11px] tabular", active ? "text-indigo-100" : "text-slate-400")}>{l.starts}</span>
+              <span className={clsx("max-w-[5.5rem] truncate text-[11px]", active ? "text-indigo-100" : "text-slate-500")}>{shortSubject(l.subject)}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mx-4 mb-3 rounded-xl bg-indigo-50 px-4 py-3">
+        <p className="text-sm font-semibold text-indigo-950">
+          {t("attendance.pair", { n: lesson.period })} · <span className="tabular">{lesson.starts}–{lesson.ends}</span>
+        </p>
+        {lesson.details.map((d, i) => (
+          <p key={i} className="mt-0.5 text-[13px] text-slate-600">
+            {d.subject}
+            {d.sub && ` [${d.sub}]`}
+            {(d.teacher || d.room) && <span className="text-slate-400"> · {[d.teacher, d.room].filter(Boolean).join(" · ")}</span>}
+          </p>
+        ))}
+        <div className="mt-2 flex gap-4 text-[13px] tabular">
+          <span className="text-emerald-700">
+            <Check className="mr-1 inline size-3.5" />
+            {data.students.length - countA - countE}
+          </span>
+          <span className="font-medium text-red-700">A {countA}</span>
+          <span className="font-medium text-blue-800">E {countE}</span>
+        </div>
+      </div>
+
+      <ul className="divide-y divide-slate-100 border-t border-slate-100">
+        {data.students.map((s, idx) => {
+          const f = figures.get(s.id) ?? s;
+          const m = statusOf(s.id);
+          return (
+            <li
+              key={s.id}
+              className={clsx(
+                "flex items-center gap-3 border-l-4 py-2.5 pr-3 pl-3",
+                f.status === "expel" ? "border-l-red-500" : f.status === "warning" ? "border-l-amber-400" : "border-l-transparent",
+              )}
+            >
+              <div className="min-w-0 flex-1">
+                <Link
+                  to={`/students/${s.id}`}
+                  className={clsx(
+                    "block truncate text-sm font-medium",
+                    f.status === "expel" ? "text-red-700" : f.status === "warning" ? "text-amber-700" : "text-slate-900",
+                  )}
+                >
+                  <span className="mr-1 text-xs font-normal text-slate-400">{idx + 1}</span>
+                  {s.full_name}
+                </Link>
+                <p className="mt-0.5 text-xs text-slate-500 tabular">
+                  {t("attendance.col_absent")} {f.absent}/{data.limits.expel} · <span className={LEVEL[rateLevel(f.rate)].text}>{percent(f.rate)}</span>
+                </p>
+              </div>
+              <div role="group" aria-label={s.full_name} className="flex shrink-0 overflow-hidden rounded-lg ring-1 ring-slate-200">
+                {PICK.map(({ status, on }) => (
+                  <button
+                    key={status ?? "present"}
+                    type="button"
+                    disabled={!data.can_edit}
+                    aria-pressed={m === status}
+                    aria-label={status === null ? t("attendance.present") : status === "absent" ? t("attendance.col_absent") : t("attendance.col_excused")}
+                    onClick={() => onSet(lesson.id, s.id, status)}
+                    className={clsx(
+                      "flex h-10 w-11 items-center justify-center border-l border-slate-200 text-sm font-semibold transition-colors first:border-l-0",
+                      m === status ? on : "bg-white text-slate-400 active:bg-slate-100",
+                      !data.can_edit && m !== status && "opacity-50",
+                    )}
+                  >
+                    {status === null ? <Check className="size-4" /> : status === "absent" ? t("attendance.absent_short") : t("attendance.excused_short")}
+                  </button>
+                ))}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

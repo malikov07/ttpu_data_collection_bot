@@ -14,6 +14,7 @@ export const ru: Record<MessageKey, string> = {
   "nav.section_admin": "Администрирование",
   "nav.collapse": "Свернуть меню",
   "nav.expand": "Развернуть меню",
+  "nav.more": "Меню",
   "nav.password": "Сменить пароль",
 
   "action.save": "Сохранить",
@@ -450,6 +451,7 @@ export const ru: Record<MessageKey, string> = {
   "attendance.cols_note": "«{week}» — только дни, показанные здесь. «За семестр» — все пары с {date}: проведено {n}. Процент посещаемости и лимиты (предупреждение, отчисление) считаются по семестру.",
   "attendance.absent_short": "A",
   "attendance.excused_short": "E",
+  "attendance.present": "Присутствовал",
   "student.attendance": "Посещаемость",
   "student.attendance_summary": "Пропусков: {absent} · уважительных: {excused} · проведено пар: {held}",
   "settings.attendance": "Посещаемость",

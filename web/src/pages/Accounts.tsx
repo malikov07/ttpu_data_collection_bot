@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import clsx from "clsx";
 import { KeyRound, ListChecks, MoreHorizontal, Pause, Play, Plus, ShieldCheck, Trash2, Unlink } from "lucide-react";
 import { useState } from "react";
 import { AccountFormModal, CredentialsModal, TutorGroupsModal } from "../components/AccountForm";
@@ -92,7 +93,35 @@ export function AccountsPage() {
         ) : !data?.length ? (
           <EmptyState icon={<ShieldCheck className="size-6" />} title={t("accounts.empty")} />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <ul className="divide-y divide-slate-100 md:hidden">
+            {data.map((a) => (
+              <li key={a.id} className={clsx("flex items-start gap-3 px-4 py-3", !a.is_active && "bg-slate-50/50")}>
+                <Avatar name={a.label} />
+                <div className="min-w-0 flex-1">
+                  <p className={clsx("truncate font-medium", a.is_active ? "text-slate-900" : "text-slate-400")}>{a.label}</p>
+                  <p className="truncate font-mono text-xs text-slate-500">{a.username}</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {a.roles.map((r, i) => (
+                      <Badge key={i} tone={ROLE_TONE[r.role]}>
+                        {t(`role.${r.role}`)}
+                        {r.group && ` · ${r.group.name}`}
+                      </Badge>
+                    ))}
+                    {!a.is_active && <Badge tone="gray">{t("accounts.disabled")}</Badge>}
+                    {a.is_active && a.must_change_password && <Badge tone="amber">{t("accounts.pending_password")}</Badge>}
+                  </div>
+                  <p className="mt-1.5 text-xs text-slate-500">
+                    {a.telegram ? (a.telegram.username ? `@${a.telegram.username}` : a.telegram.id) : t("accounts.telegram_none")}
+                    {" · "}
+                    {a.last_login_at ? relativeTime(a.last_login_at, t, locale) : t("accounts.never")}
+                  </p>
+                </div>
+                {items(a).length > 0 && <Menu label={t("action.edit")} trigger={<MoreHorizontal className="size-5" />} items={items(a)} />}
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[760px] text-sm">
               <thead className="bg-slate-50/80 text-left text-xs font-medium text-slate-500">
                 <tr>
@@ -141,6 +170,7 @@ export function AccountsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
 

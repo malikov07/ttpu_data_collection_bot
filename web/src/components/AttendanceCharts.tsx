@@ -95,15 +95,29 @@ const TILE: Record<TileTone, { chip: string; accent: string }> = {
   emerald: { chip: "bg-emerald-50 text-emerald-600", accent: "bg-emerald-500" },
 };
 
-export function KpiTile({ label, value, hint, icon, tone }: { label: string; value: ReactNode; hint?: string; icon: ReactNode; tone: TileTone }) {
+export function KpiTile({
+  label,
+  value,
+  hint,
+  icon,
+  tone,
+  className,
+}: {
+  label: string;
+  value: ReactNode;
+  hint?: string;
+  icon: ReactNode;
+  tone: TileTone;
+  className?: string;
+}) {
   return (
-    <Card className="relative overflow-hidden p-5">
+    <Card className={clsx("relative overflow-hidden p-4 sm:p-5", className)}>
       <div className={clsx("absolute inset-x-0 top-0 h-1", TILE[tone].accent)} />
       <div className="flex items-start justify-between gap-3">
         <p className="text-[13px] font-medium text-slate-500">{label}</p>
         <span className={clsx("flex size-9 shrink-0 items-center justify-center rounded-lg", TILE[tone].chip)}>{icon}</span>
       </div>
-      <p className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">{value}</p>
+      <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{value}</p>
       {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
     </Card>
   );
@@ -170,7 +184,8 @@ export function TrendChart({ data }: { data: AttendanceSummary["daily"] }) {
           <path d={geo.area} fill="#4F46E5" fillOpacity={0.1} />
           <path d={geo.line} fill="none" stroke="#4F46E5" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           {data.map((d, i) =>
-            i % labelEvery === 0 || i === data.length - 1 ? (
+            // the last date is always shown; drop a regular one that would touch it
+            (i % labelEvery === 0 && geo.x(data.length - 1) - geo.x(i) >= 64) || i === data.length - 1 ? (
               <text
                 key={d.date}
                 x={geo.x(i)}
@@ -342,8 +357,8 @@ export function GroupMeters({ groups, limits }: { groups: AttendanceSummary["gro
             const level = LEVEL[rateLevel(g.rate)];
             return (
               <li key={g.id} className="border-b border-slate-100">
-                <Link to={`/attendance/${g.id}`} className="group flex items-center gap-4 px-5 py-3 hover:bg-indigo-50/40">
-                  <div className="w-28 shrink-0">
+                <Link to={`/attendance/${g.id}`} className="group flex items-center gap-3 px-4 py-3 hover:bg-indigo-50/40 sm:gap-4 sm:px-5">
+                  <div className="w-24 shrink-0 sm:w-28">
                     <p className="font-semibold text-slate-900 group-hover:text-indigo-700">{g.name}</p>
                     <p className="text-xs text-slate-500">{t("attendance.students_n", { n: g.students })}</p>
                   </div>

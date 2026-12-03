@@ -216,9 +216,9 @@ export function CardHeader({
   icon?: ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
+    <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:px-5">
       <div className="flex min-w-0 items-center gap-3">
-        {icon && <div className="flex size-9 items-center justify-center rounded-lg bg-brand-50 text-brand-700">{icon}</div>}
+        {icon && <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">{icon}</div>}
         <div className="min-w-0">
           <h2 className="text-[15px] font-semibold text-slate-900">{title}</h2>
           {subtitle && <p className="mt-0.5 text-[13px] text-slate-500">{subtitle}</p>}
