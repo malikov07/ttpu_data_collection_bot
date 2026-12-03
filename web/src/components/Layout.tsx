@@ -3,20 +3,20 @@ import {
   Activity,
   Award,
   CalendarCheck,
-  ChevronLeft,
-  ChevronRight,
   GraduationCap,
   KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings,
   ShieldCheck,
   UsersRound,
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { LANGS, useI18n, type MessageKey } from "../i18n";
 import { useLogout, useUser } from "../lib/auth";
@@ -54,15 +54,14 @@ function useCollapsed(): [boolean, () => void] {
       return false;
     }
   });
-  const toggle = () =>
-    setCollapsed((c) => {
-      try {
-        localStorage.setItem(COLLAPSED_KEY, c ? "0" : "1");
-      } catch {
-        /* private mode: just not remembered */
-      }
-      return !c;
-    });
+  const toggle = useCallback(() => setCollapsed((c) => !c), []);
+  useEffect(() => {
+    try {
+      localStorage.setItem(COLLAPSED_KEY, collapsed ? "1" : "0");
+    } catch {
+      /* private mode: just not remembered */
+    }
+  }, [collapsed]);
   return [collapsed, toggle];
 }
 
@@ -118,20 +117,24 @@ function Sidebar({ onNavigate, collapsed, onToggle }: { onNavigate?: () => void;
   const nextLang = LANGS[(LANGS.findIndex((l) => l.code === lang) + 1) % LANGS.length];
   return (
     <div className={clsx("relative flex h-full flex-col bg-brand-900 py-5", collapsed ? "px-2.5" : "px-3")}>
-      {onToggle && (
-        <button
-          type="button"
-          onClick={onToggle}
-          title={t(collapsed ? "nav.expand" : "nav.collapse")}
-          aria-label={t(collapsed ? "nav.expand" : "nav.collapse")}
-          aria-expanded={!collapsed}
-          className="absolute top-7 -right-3 z-10 flex size-6 items-center justify-center rounded-full bg-white text-brand-900 shadow-md ring-1 ring-slate-200 transition-colors hover:bg-indigo-50"
-        >
-          {collapsed ? <ChevronRight className="size-3.5" /> : <ChevronLeft className="size-3.5" />}
-        </button>
-      )}
-      <Logo collapsed={collapsed} />
-      <nav className="mt-8 flex-1 space-y-6 overflow-x-hidden overflow-y-auto">
+      <div className={clsx("flex gap-2", collapsed ? "flex-col items-center gap-3" : "items-center")}>
+        <div className="min-w-0 flex-1">
+          <Logo collapsed={collapsed} />
+        </div>
+        {onToggle && (
+          <button
+            type="button"
+            onClick={onToggle}
+            title={`${t(collapsed ? "nav.expand" : "nav.collapse")} (Ctrl+B)`}
+            aria-label={t(collapsed ? "nav.expand" : "nav.collapse")}
+            aria-expanded={!collapsed}
+            className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/8 text-brand-100 ring-1 ring-white/15 transition-colors hover:bg-white/20 hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+          >
+            {collapsed ? <PanelLeftOpen className="size-[18px]" /> : <PanelLeftClose className="size-[18px]" />}
+          </button>
+        )}
+      </div>
+      <nav className="mt-7 flex-1 space-y-6 overflow-x-hidden overflow-y-auto">
         <NavGroup items={MAIN} onNavigate={onNavigate} collapsed={collapsed} />
         {user.can_manage_accounts && (
           <div>
@@ -215,6 +218,18 @@ function Sidebar({ onNavigate, collapsed, onToggle }: { onNavigate?: () => void;
 export function Layout() {
   const [open, setOpen] = useState(false);
   const [collapsed, toggleCollapsed] = useCollapsed();
+  // Ctrl+B (⌘B) folds the menu, as in most editors — not while typing in a field.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "b") return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
+      e.preventDefault();
+      toggleCollapsed();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [toggleCollapsed]);
   const location = useLocation();
   const { t } = useI18n();
   useEffect(() => setOpen(false), [location.pathname]);
